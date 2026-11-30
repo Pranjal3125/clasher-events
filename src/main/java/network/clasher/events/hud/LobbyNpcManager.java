@@ -46,7 +46,7 @@ import java.util.UUID;
 /**
  * Native Paper 26.2 Clickable Lobby NPC Statues — ZERO external NPC plugins (Citizens/FancyNpcs) required!
  * Spawns 4 non-persistent, zero-tick-overhead (setCanTick=false) armored hero statues in front of Lobby spawn:
- *  1. JOIN EVENT        (-404.5, 102, -6.5) -> joins open event / opens active Mode Vote GUI
+ *  1. JOIN EVENT        (-399.5, 102, -2.5) -> joins registration, spectates a live event or opens mode voting
  *  2. 1v1 DUEL QUEUE    (-401.5, 102, -7.5) -> opens 1v1 Auto-Queue GUI (shows live queued & fighting counts!)
  *  3. WARMUP FFA PITS   (-397.5, 102, -7.5) -> opens Sword vs Deep Crystal Terrain FFA Selector GUI!
  *  4. STATS & KIT EDITOR (-394.5, 102, -6.5) -> Click: Leaderboards GUI | Shift-Click: Kit Layout Editor!
@@ -132,9 +132,9 @@ public final class LobbyNpcManager implements Listener {
         int lz = ArenaManager.LOBBY_ORIGIN_Z;
         if (world.getBlockAt(lx, ly + 1, lz).getType().isAir()) return;
 
-        spawnHeroNpc(world, new Location(world, lx - 4.5, ly + 2.0, lz - 6.5, -28f, 0f),
+        spawnHeroNpc(world, new Location(world, lx + 0.5, ly + 2.0, lz - 2.5, 0f, 0f),
                 "join_event",
-                Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS,
+                Material.GOLDEN_HELMET, Material.GOLDEN_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.GOLDEN_BOOTS,
                 Material.NETHERITE_SWORD, Material.TOTEM_OF_UNDYING,
                 buildJoinEventLabel());
 
@@ -200,19 +200,24 @@ public final class LobbyNpcManager implements Listener {
         };
     }
 
+    private enum EntryAction { JOIN, SPECTATE, VOTE, IDLE }
+
+    private EntryAction entryAction() {
+        if (events.isEventOpen()) return EntryAction.JOIN;
+        if (events.isWatchable()) return EntryAction.SPECTATE;
+        if (events.isModeVoteOpen()) return EntryAction.VOTE;
+        return EntryAction.IDLE;
+    }
+
     private String buildJoinEventLabel() {
-        String status;
-        if (events.isEventOpen()) {
-            status = "<green><bold>OPEN: " + FormatUtil.escape(events.eventMode().displayName()) + "</bold></green>\n"
-                    + "<yellow>" + events.participants().size() + " Joined • " + FormatUtil.formatDuration(events.countdownRemaining()) + "</yellow>";
-        } else if (events.isModeVoteOpen()) {
-            status = "<aqua><bold>🗳 MODE VOTE OPEN!</bold></aqua>\n<yellow>" + events.modeVoteRemaining() + "s left • Click to Vote!</yellow>";
-        } else if (events.isEventRunning()) {
-            status = "<red>LIVE: " + FormatUtil.escape(events.eventMode().displayName()) + " (" + events.alive().size() + " alive)</red>";
-        } else {
-            status = "<gray>Awaiting next Server Event</gray>";
-        }
-        return "<gold><bold>⚔ OFFICIAL EVENT</bold></gold>\n" + status + "\n<green>▶ Click to Join!</green>";
+        return switch (entryAction()) {
+            case JOIN -> "<gold><bold>JOIN EVENT</bold></gold>\n<white>" + FormatUtil.escape(events.eventMode().displayName())
+                    + " • " + FormatUtil.formatDuration(events.countdownRemaining()) + "</white>\n<green>Right-click or /event join</green>";
+            case SPECTATE -> "<gold><bold>SPECTATE EVENT</bold></gold>\n<white>" + FormatUtil.escape(events.eventMode().displayName())
+                    + " • LIVE</white>\n<aqua>Right-click or /event spectate</aqua>";
+            case VOTE -> "<gold><bold>VOTE FOR THE NEXT EVENT</bold></gold>\n<aqua>Right-click to vote</aqua>";
+            case IDLE -> "<gold><bold>JOIN EVENT</bold></gold>\n<gray>Registration closed</gray>\n<yellow>/event join when open</yellow>";
+        };
     }
 
     private String buildDuelQueueLabel() {
@@ -256,6 +261,7 @@ public final class LobbyNpcManager implements Listener {
             stand.setCanTick(false);
             stand.setCanMove(false);
             stand.setCollidable(false);
+            stand.setGlowing("join_event".equals(id));
             stand.setBasePlate(false);
             stand.setArms(true);
             stand.setInvulnerable(true);
@@ -279,6 +285,7 @@ public final class LobbyNpcManager implements Listener {
             td.text(FormatUtil.mm(labelMini));
             td.setBillboard(Display.Billboard.CENTER);
             td.setBackgroundColor(LABEL_BG);
+            if ("join_event".equals(id)) td.setBrightness(new Display.Brightness(15, 15));
             td.setShadowed(true);
             td.setSeeThrough(false);
             td.setLineWidth(210);
@@ -504,10 +511,12 @@ public final class LobbyNpcManager implements Listener {
 
         switch (npcId) {
             case "join_event" -> {
-                if (events.isModeVoteOpen()) gui.openModeVoteGui(player);
-                else if (events.isEventOpen()) events.joinEvent(player);
-                else if (events.isEventRunning() && events.eventMode().id().equals("tournament")) gui.openBracketViewerGui(player);
-                else player.sendMessage(FormatUtil.mm("<yellow>No Server Event is open right now — try <aqua>1v1 Duel Queue</aqua> or <red>Warmup FFA</red>!</yellow>"));
+                switch (entryAction()) {
+                    case JOIN -> events.joinEvent(player);
+                    case SPECTATE -> events.spectateEvent(player);
+                    case VOTE -> gui.openModeVoteGui(player);
+                    case IDLE -> player.sendMessage(FormatUtil.mm("<yellow>Registration is closed. Come back here or use /event join when the next event opens.</yellow>"));
+                }
             }
             case "duel_queue" -> gui.openDuelQueueGui(player);
             case "warmup_ffa" -> gui.openFfaSelectorGui(player);

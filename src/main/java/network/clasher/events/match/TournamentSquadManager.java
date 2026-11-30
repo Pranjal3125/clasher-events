@@ -225,7 +225,7 @@ public final class TournamentSquadManager {
     }
 
     public ActiveMatchup currentMatchup() {
-        if (currentTeamA == null || currentTeamB == null) return null;
+        if (bo3PendingNextGame || currentTeamA == null || currentTeamB == null) return null;
         return new ActiveMatchup(
                 currentTeamA, currentTeamB, currentRound, currentIsGrandFinal,
                 currentIsGrandFinal && bo3Finals, currentSeriesGame, currentWinsA, currentWinsB
@@ -716,7 +716,7 @@ public final class TournamentSquadManager {
     }
 
     public MatchResult recordMatchWinner(int winningTeamId) {
-        if (currentTeamA == null || currentTeamB == null) {
+        if (bo3PendingNextGame || currentTeamA == null || currentTeamB == null) {
             return new MatchResult(MatchOutcome.DRAW, null, null, 0, 0, currentSeriesGame, currentIsGrandFinal);
         }
 

@@ -1,6 +1,6 @@
 <div align="center">
 
-# Clasher Events `v2.7.4`
+# Clasher Events `v2.7.5`
 
 ### Zero-Dependency Pro Competitive PvP Tournament & Events Engine for Paper 26.2+
 
@@ -10,11 +10,17 @@ A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — 
 ![Paper](https://img.shields.io/badge/Paper-26.2%2B-38bdf8)
 ![Dependencies](https://img.shields.io/badge/Required%20Deps-Zero-10b981)
 ![Tests](https://img.shields.io/badge/JUnit%205-tests-brightgreen)
-![Release](https://img.shields.io/badge/Version-2.7.4-a855f7)
+![Release](https://img.shields.io/badge/Version-2.7.5-a855f7)
 
 [Source](https://github.com/Pranjal3125/clasher-events) · [Releases](https://github.com/Pranjal3125/clasher-events/releases) · [Issues](https://github.com/Pranjal3125/clasher-events/issues)
 
 </div>
+
+## Joining or watching from the lobby
+
+Right-click the glowing gold NPC directly ahead of the main lobby spawn. During registration it runs the same join flow as `/event join`. During a live event it takes you to the spectator gallery. Players logging in mid-event also receive a clickable **Spectate** invitation in chat.
+
+Use `/event spectate` to watch, the compass to choose an active fighter, and `/event leave` to exit. Guest spectators can watch parallel tournament arenas without taking a fighter slot or joining a squad.
 
 ## Running a 50–60 player 2v2 tournament
 
@@ -181,4 +187,4 @@ Fighters see a border centered on their own arena in official events, parallel t
 mvn clean package
 ```
 
-Runs the JUnit 5 suite (parsing all 19 `.schem` files — 8 Grand Arenas, 8 Dedicated 1v1 Duel Arenas with zero void holes, Flagship Imperial Sky Citadel Lobby, Grand Esports Tournament Hall & Winner Podium — validating every Paper 26.2 block material, verifying all spawns & skyboxes, testing `TournamentSquadManager` invites/auto-fill/Bo3 Grand Finals, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-2.7.4.jar`.
+Runs the JUnit 5 suite (parsing all 19 `.schem` files — 8 Grand Arenas, 8 Dedicated 1v1 Duel Arenas with zero void holes, Flagship Imperial Sky Citadel Lobby, Grand Esports Tournament Hall & Winner Podium — validating every Paper 26.2 block material, verifying all spawns & skyboxes, testing `TournamentSquadManager` invites/auto-fill/Bo3 Grand Finals, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-2.7.5.jar`.

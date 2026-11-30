@@ -188,6 +188,11 @@ final class TournamentSquadManagerTest {
         assertEquals(1, g1Res.winsA());
         assertEquals(0, g1Res.winsB());
 
+        // A second end-of-game callback must not award game two before it has started.
+        assertNull(mgr.currentMatchup());
+        assertNull(mgr.recordMatchWinner(gf1.teamA().id()).winner());
+        assertNull(mgr.championTeam());
+
         // Game 2 -> Team B ties (1-1) -> SERIES_CONTINUES
         var gf2 = mgr.nextMatchup(rng);
         assertNotNull(gf2);

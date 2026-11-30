@@ -207,7 +207,7 @@ public final class WarmupFfaManager implements Listener {
             // Seamlessly switch from Sword FFA <-> Crystal FFA without losing original Lobby snapshot!
             leaveFfa(player, false);
         }
-        if (events.participants().contains(id) || (casualDuels != null && casualDuels.isInCasualDuel(id))) {
+        if (events.isInEventSession(id) || (casualDuels != null && casualDuels.isInCasualDuel(id))) {
             player.sendMessage(FormatUtil.mm(PREFIX + "<red>Leave your current duel or event first.</red>"));
             return;
         }

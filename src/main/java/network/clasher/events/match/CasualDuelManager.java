@@ -292,7 +292,7 @@ public final class CasualDuelManager implements Listener {
             return;
         }
         UUID id = player.getUniqueId();
-        if (isInCasualDuel(id) || events.participants().contains(id)) {
+        if (isInCasualDuel(id) || events.isInEventSession(id)) {
             player.sendMessage(FormatUtil.mm(PREFIX + "<red>You are already in a duel or event!</red>"));
             return;
         }
@@ -315,7 +315,7 @@ public final class CasualDuelManager implements Listener {
             queuedKitByPlayer.remove(candId);
             if (candId.equals(id)) continue;
             Player cand = Bukkit.getPlayer(candId);
-            if (cand != null && cand.isOnline() && !isInCasualDuel(candId) && !events.participants().contains(candId)) {
+            if (cand != null && cand.isOnline() && !isInCasualDuel(candId) && !events.isInEventSession(candId)) {
                 matchedOpponent = cand;
                 break;
             }
@@ -418,11 +418,11 @@ public final class CasualDuelManager implements Listener {
             challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>You cannot duel yourself!</red>"));
             return;
         }
-        if (isInCasualDuel(challenger.getUniqueId()) || events.participants().contains(challenger.getUniqueId())) {
+        if (isInCasualDuel(challenger.getUniqueId()) || events.isInEventSession(challenger.getUniqueId())) {
             challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>You are already in a duel or event!</red>"));
             return;
         }
-        if (isInCasualDuel(target.getUniqueId()) || events.participants().contains(target.getUniqueId())) {
+        if (isInCasualDuel(target.getUniqueId()) || events.isInEventSession(target.getUniqueId())) {
             challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>" + FormatUtil.escape(target.getName()) + " is currently busy in a duel or event.</red>"));
             return;
         }
@@ -488,13 +488,13 @@ public final class CasualDuelManager implements Listener {
                 return;
             }
             for (Player p : sideA) {
-                if (isInCasualDuel(p.getUniqueId()) || events.participants().contains(p.getUniqueId())) {
+                if (isInCasualDuel(p.getUniqueId()) || events.isInEventSession(p.getUniqueId())) {
                     target.sendMessage(FormatUtil.mm(PARTY_PREFIX + "<red>" + FormatUtil.escape(p.getName()) + " is busy in another match!</red>"));
                     return;
                 }
             }
             for (Player p : sideB) {
-                if (isInCasualDuel(p.getUniqueId()) || events.participants().contains(p.getUniqueId())) {
+                if (isInCasualDuel(p.getUniqueId()) || events.isInEventSession(p.getUniqueId())) {
                     target.sendMessage(FormatUtil.mm(PARTY_PREFIX + "<red>" + FormatUtil.escape(p.getName()) + " is busy in another match!</red>"));
                     return;
                 }
@@ -510,7 +510,7 @@ public final class CasualDuelManager implements Listener {
         }
 
         if (isInCasualDuel(challenger.getUniqueId()) || isInCasualDuel(target.getUniqueId())
-                || events.participants().contains(challenger.getUniqueId()) || events.participants().contains(target.getUniqueId())) {
+                || events.isInEventSession(challenger.getUniqueId()) || events.isInEventSession(target.getUniqueId())) {
             target.sendMessage(FormatUtil.mm(PREFIX + "<red>One of you is already in a match or event.</red>"));
             return;
         }
@@ -704,7 +704,7 @@ public final class CasualDuelManager implements Listener {
             return;
         }
         for (Player p : members) {
-            if (isInCasualDuel(p.getUniqueId()) || events.participants().contains(p.getUniqueId())) {
+            if (isInCasualDuel(p.getUniqueId()) || events.isInEventSession(p.getUniqueId())) {
                 leader.sendMessage(FormatUtil.mm(PARTY_PREFIX + "<red>" + FormatUtil.escape(p.getName()) + " is already in a match!</red>"));
                 return;
             }
@@ -1383,12 +1383,12 @@ public final class CasualDuelManager implements Listener {
             return;
         }
         PlayerSnapshot pending = data.loadPersistedSnapshot(id);
-        if (pending == null || events.participants().contains(id)) return;
+        if (pending == null || events.isInEventSession(id)) return;
         if (warmupFfa != null && warmupFfa.isInFfa(id)) return;
         Location lobby = events.lobbyLocation();
         if (lobby != null) event.setRespawnLocation(lobby);
         Bukkit.getScheduler().runTask(plugin, () -> {
-            if (p.isOnline() && !events.participants().contains(id) && (warmupFfa == null || !warmupFfa.isInFfa(id))) {
+            if (p.isOnline() && !events.isInEventSession(id) && (warmupFfa == null || !warmupFfa.isInFfa(id))) {
                 PlayerSnapshot fresh = data.loadPersistedSnapshot(id);
                 if (fresh != null) {
                     Location ret = plugin.getConfig().getBoolean("dedicated-server-mode", true) ? events.lobbyLocation() : null;

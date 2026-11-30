@@ -205,6 +205,10 @@ final class SpongeSchematicPasterTest {
                 cfg.getDouble("locations.lobby.z")
         );
 
+        assertSpawnClearance("central join NPC", lobby,
+                ArenaManager.LOBBY_ORIGIN_X, ArenaManager.LOBBY_ORIGIN_Y, ArenaManager.LOBBY_ORIGIN_Z,
+                ArenaManager.LOBBY_ORIGIN_X + 0.5, ArenaManager.LOBBY_ORIGIN_Y + 2.0, ArenaManager.LOBBY_ORIGIN_Z - 2.5);
+
         // 2. Royal Champions Winner Podium
         File winnerFile = new File(new File(resourcesDir, "schematics"), "winner-podium.schem");
         assertTrue(winnerFile.isFile(), "winner-podium.schem must exist");

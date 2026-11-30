@@ -1125,7 +1125,7 @@ public final class EventGui implements Listener {
 
     public void openVoteGui(Player viewer) {
         if (!events.isSpectator(viewer.getUniqueId())) {
-            viewer.sendMessage(FormatUtil.mm("<red>Only eliminated event spectators can predict the winner.</red>"));
+            viewer.sendMessage(FormatUtil.mm("<red>Spectate the live event before predicting a winner.</red>"));
             return;
         }
         EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.VOTE_PREDICTION);
@@ -1165,10 +1165,18 @@ public final class EventGui implements Listener {
     }
 
     // -------------------------------------------------------------------------
-    // Fighter Spectator Selector GUI (45 slots — supports up to 28 fighters)
+    // Fighter Spectator Selector GUI
     // -------------------------------------------------------------------------
 
     public void openSpectateGui(Player viewer) {
+        openSpectateGui(viewer, 0);
+    }
+
+    private void openSpectateGui(Player viewer, int requestedPage) {
+        if (!events.isWatchable()) {
+            viewer.sendMessage(FormatUtil.mm("<yellow>There is no live event to spectate.</yellow>"));
+            return;
+        }
         List<Player> targets = new ArrayList<>();
         for (UUID id : events.alive()) {
             Player target = Bukkit.getPlayer(id);
@@ -1183,10 +1191,14 @@ public final class EventGui implements Listener {
         holder.setInventory(inv);
         fillBorder(inv, 45);
 
+        int perPage = 21;
+        int lastPage = (targets.size() - 1) / perPage;
+        int page = Math.clamp(requestedPage, 0, lastPage);
+        if (page > 0) inv.setItem(36, button(Material.ARROW, "<yellow>Previous fighters</yellow>", List.of(), "spec-page", String.valueOf(page - 1)));
+        if (page < lastPage) inv.setItem(44, button(Material.ARROW, "<yellow>More fighters</yellow>", List.of(), "spec-page", String.valueOf(page + 1)));
         int slot = 10;
-        for (Player target : targets) {
+        for (Player target : targets.subList(page * perPage, Math.min((page + 1) * perPage, targets.size()))) {
             slot = nextInteriorSlot(slot, 35);
-            if (slot < 0) break;
 
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
             if (head.getItemMeta() instanceof SkullMeta meta) {
@@ -1463,10 +1475,18 @@ public final class EventGui implements Listener {
                 openModeVoteGui(player);
             }
             case "lb-tab" -> openLeaderboardGui(player, value);
+            case "spec-page" -> {
+                if (events.isSpectator(player.getUniqueId())) openSpectateGui(player, Integer.parseInt(value));
+            }
             case "spectate" -> {
                 Player target = Bukkit.getPlayerExact(value);
-                if (target != null && (events.isSpectator(player.getUniqueId()) || player.getGameMode() == GameMode.SPECTATOR || player.hasPermission("clasherevents.admin"))) {
-                    player.teleport(target.getLocation().add(0.0, 2.5, 0.0));
+                if (target == null || !events.isWatchable() || !events.isAlive(target.getUniqueId())) {
+                    player.closeInventory();
+                    player.sendMessage(FormatUtil.mm("<yellow>That fighter is no longer in the match. Use your compass to choose another.</yellow>"));
+                    return;
+                }
+                if (events.isSpectator(player.getUniqueId()) || player.getGameMode() == GameMode.SPECTATOR || player.hasPermission("clasherevents.admin")) {
+                    if (!player.teleport(target.getLocation().add(0.0, 3.0, 0.0))) return;
                     player.sendMessage(FormatUtil.mm("<aqua>Spectating <yellow>" + FormatUtil.escape(target.getName()) + "</yellow>!</aqua>"));
                     player.closeInventory();
                 }

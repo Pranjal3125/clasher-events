@@ -30,6 +30,7 @@ public final class PlayerSnapshot {
     private final ItemStack[] armor;
     private final ItemStack offhand;
     private final GameMode mode;
+    private final AbilityState abilities;
     private final double health;
     private final int food;
     private final int level;
@@ -39,12 +40,29 @@ public final class PlayerSnapshot {
     private final Location location;
     private final Collection<PotionEffect> effects;
 
+    record AbilityState(boolean allowFlight, boolean flying, boolean invulnerable, boolean collidable) {
+        static AbilityState read(ConfigurationSection section, GameMode mode) {
+            boolean defaultFlight = mode == GameMode.CREATIVE || mode == GameMode.SPECTATOR;
+            return new AbilityState(section.getBoolean("allow-flight", defaultFlight),
+                    section.getBoolean("flying", mode == GameMode.SPECTATOR),
+                    section.getBoolean("invulnerable", false), section.getBoolean("collidable", true));
+        }
+
+        void write(ConfigurationSection section) {
+            section.set("allow-flight", allowFlight);
+            section.set("flying", flying);
+            section.set("invulnerable", invulnerable);
+            section.set("collidable", collidable);
+        }
+    }
+
     public PlayerSnapshot(Player player) {
         this.storage = cloneItems(player.getInventory().getStorageContents());
         this.armor = cloneItems(player.getInventory().getArmorContents());
         ItemStack off = player.getInventory().getItemInOffHand();
         this.offhand = off.getType().isAir() ? null : off.clone();
         this.mode = player.getGameMode();
+        this.abilities = new AbilityState(player.getAllowFlight(), player.isFlying(), player.isInvulnerable(), player.isCollidable());
         this.health = Math.max(1.0, player.getHealth());
         this.food = player.getFoodLevel();
         this.level = player.getLevel();
@@ -60,6 +78,7 @@ public final class PlayerSnapshot {
             ItemStack[] armor,
             ItemStack offhand,
             GameMode mode,
+            AbilityState abilities,
             double health,
             int food,
             int level,
@@ -73,6 +92,7 @@ public final class PlayerSnapshot {
         this.armor = cloneItems(armor);
         this.offhand = offhand == null ? null : offhand.clone();
         this.mode = mode;
+        this.abilities = abilities;
         this.health = health;
         this.food = food;
         this.level = level;
@@ -88,6 +108,7 @@ public final class PlayerSnapshot {
         section.set("armor", Arrays.asList(armor));
         section.set("offhand", offhand);
         section.set("gamemode", mode.name());
+        abilities.write(section);
         section.set("health", health);
         section.set("food", food);
         section.set("level", level);
@@ -157,6 +178,7 @@ public final class PlayerSnapshot {
                 armor,
                 offhand,
                 mode,
+                AbilityState.read(section, mode),
                 section.getDouble("health", 20.0),
                 section.getInt("food", 20),
                 section.getInt("level", 0),
@@ -189,9 +211,11 @@ public final class PlayerSnapshot {
         player.setSaturation(saturation);
         player.setFireTicks(fireTicks);
         Location target = destination != null ? destination : location;
-        if (target != null && target.getWorld() != null) {
-            player.teleport(target);
-        }
+        if (target != null && target.getWorld() != null) player.teleport(target);
+        player.setAllowFlight(abilities.allowFlight());
+        player.setFlying(abilities.allowFlight() && abilities.flying());
+        player.setInvulnerable(abilities.invulnerable());
+        player.setCollidable(abilities.collidable());
     }
 
     private static ItemStack[] readItems(List<?> values, int size) {

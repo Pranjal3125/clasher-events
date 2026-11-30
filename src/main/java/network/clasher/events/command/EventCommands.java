@@ -93,7 +93,7 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                     events.warmupFfa().leaveFfa(player, true);
                 } else if (events.casualDuels() != null && events.casualDuels().forfeitDuel(player)) {
                     // Forfeited casual 1v1 or party duel cleanly
-                } else if (!events.isParticipant(player.getUniqueId())
+                } else if (!events.isInEventSession(player.getUniqueId())
                         && events.casualDuels() != null && events.casualDuels().queuedKitOf(player.getUniqueId()) != null) {
                     events.casualDuels().leaveQueue(player);
                 } else {
@@ -250,10 +250,7 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                     }
                 }
             }
-            case "spectate" -> {
-                if (events.isSpectator(player.getUniqueId())) gui.openSpectateGui(player);
-                else player.sendMessage(FormatUtil.mm("<red>Only eliminated event spectators can use this command.</red>"));
-            }
+            case "spectate" -> events.spectateEvent(player);
             default -> {
                 player.sendMessage(FormatUtil.mm("<gold><bold>Clasher Events v2.6 Commands</bold></gold>"));
                 player.sendMessage(FormatUtil.mm("<yellow>/event join</yellow> <dark_gray>|</dark_gray> <yellow>/event leave</yellow> <dark_gray>|</dark_gray> <yellow>/event queue [kit|leave]</yellow> <dark_gray>|</dark_gray> <yellow>/event ffa [leave]</yellow>"));
