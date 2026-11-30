@@ -87,6 +87,7 @@ public final class WarmupFfaManager implements Listener {
     );
 
     private final JavaPlugin plugin;
+    private final CombatBorders borders;
     private final ArenaManager arenas;
     private final KitManager kits;
     private final DataStore data;
@@ -113,9 +114,11 @@ public final class WarmupFfaManager implements Listener {
             KitManager kits,
             DataStore data,
             EventManager events,
-            EventHudManager hud
+            EventHudManager hud,
+            CombatBorders borders
     ) {
         this.plugin = plugin;
+        this.borders = borders;
         this.arenas = arenas;
         this.kits = kits;
         this.data = data;
@@ -252,6 +255,7 @@ public final class WarmupFfaManager implements Listener {
             if (notify) player.sendMessage(FormatUtil.mm(PREFIX + "<gray>You are not in any Warmup FFA Pit.</gray>"));
             return;
         }
+        borders.clear(player);
         streaks.remove(id);
         lastDamager.remove(id);
         PlayerSnapshot snap = snapshots.remove(id);
@@ -435,6 +439,7 @@ public final class WarmupFfaManager implements Listener {
             p.setFallDistance(0f);
             p.teleport(pts.get(random.nextInt(pts.size())));
         }
+        borders.show(p, borders.create(arena, arenas.sharedWorldName(), arena.playableRadius() * 2));
         p.setGameMode(GameMode.SURVIVAL);
         AttributeInstance attr = p.getAttribute(Attribute.MAX_HEALTH);
         p.setHealth(attr != null ? attr.getValue() : 20.0);
@@ -475,6 +480,7 @@ public final class WarmupFfaManager implements Listener {
         event.setDroppedExp(0);
         event.setKeepInventory(true);
         event.setKeepLevel(true);
+        borders.clear(victim);
         streaks.put(vid, 0);
 
         UUID killerId = lastDamager.remove(vid);

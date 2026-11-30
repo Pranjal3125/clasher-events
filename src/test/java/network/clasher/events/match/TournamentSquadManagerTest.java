@@ -1,6 +1,8 @@
 package network.clasher.events.match;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,6 +13,47 @@ import java.util.UUID;
 import static org.junit.jupiter.api.Assertions.*;
 
 final class TournamentSquadManagerTest {
+
+    @ParameterizedTest
+    @ValueSource(ints = {50, 59, 60})
+    void runsLargeDoublesBracketThroughParallelRoundsByesAndFinal(int entrants) {
+        var mgr = new TournamentSquadManager();
+        mgr.reset(2, true);
+        mgr.setParallelRounds(true);
+        var names = new LinkedHashMap<UUID, String>();
+        for (int i = 0; i < entrants; i++) {
+            UUID id = new UUID(0, i);
+            names.put(id, "P" + i);
+            mgr.registerPlayer(id, names.get(id));
+        }
+        Random random = new Random(42);
+        mgr.autoFillIncompleteTeams(names.keySet(), names::get, random);
+        int teams = (entrants + 1) / 2;
+        assertEquals(teams, mgr.startBracket(names.keySet(), random));
+        assertEquals(entrants % 2, mgr.allTeams().stream().filter(t -> t.size() == 1).count());
+        assertEquals(teams / 2, mgr.upcomingMatchups().size());
+        assertEquals(teams % 2 == 1, mgr.lastByeTeam() != null);
+
+        int games = 0;
+        while (mgr.championTeam() == null) {
+            assertTrue(games < teams + 1, "bracket must finish");
+            mgr.advanceRoundIfEmpty(random);
+            var batch = mgr.pollParallelBatch(4);
+            if (batch.isEmpty()) {
+                var match = mgr.nextMatchup(random);
+                assertNotNull(match);
+                if (match.grandFinal()) assertTrue(match.bo3Series());
+                mgr.recordMatchWinner(match.teamA().id());
+                games++;
+            } else {
+                assertTrue(batch.size() <= 4);
+                for (var match : batch) mgr.recordParallelWinner(match.teamA(), match.teamB());
+                games += batch.size();
+            }
+        }
+        assertEquals(teams, games, "single elimination plus one extra game for a 2–0 final");
+        assertEquals(5, mgr.currentRound());
+    }
 
     @Test
     void parsesAllTeamSizeAliasesAndSanitizesNames() {

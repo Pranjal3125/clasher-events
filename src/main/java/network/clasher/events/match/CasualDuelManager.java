@@ -13,7 +13,6 @@ import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
 import org.bukkit.Sound;
-import org.bukkit.WorldBorder;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
@@ -100,7 +99,7 @@ public final class CasualDuelManager implements Listener {
         boolean finishing;
         boolean suddenDeathActive;
         long suddenDeathStartedMs;
-        double borderSize = 44.0;
+        CombatBorders.Boundary border;
         BukkitTask graceTask;
 
         ActiveDuel(String arenaId, String kitId, List<UUID> teamA, List<UUID> teamB, boolean partyMatch) {
@@ -146,6 +145,7 @@ public final class CasualDuelManager implements Listener {
     }
 
     private final JavaPlugin plugin;
+    private final CombatBorders borders;
     private final ArenaManager arenas;
     private final KitManager kits;
     private final DataStore data;
@@ -168,9 +168,11 @@ public final class CasualDuelManager implements Listener {
             KitManager kits,
             DataStore data,
             EventManager events,
-            EventHudManager hud
+            EventHudManager hud,
+            CombatBorders borders
     ) {
         this.plugin = plugin;
+        this.borders = borders;
         this.arenas = arenas;
         this.kits = kits;
         this.data = data;
@@ -770,7 +772,7 @@ public final class CasualDuelManager implements Listener {
         }
 
         ActiveDuel duel = new ActiveDuel(arenaId, kitId, idsA, idsB, partyMatch);
-        duel.borderSize = Math.min(60.0, arena.playableRadius() * 2.0);
+        duel.border = borders.create(arena, arenas.sharedWorldName(), Math.min(60.0, arena.playableRadius() * 2.0));
         activeByArena.put(arenaId, duel);
         for (UUID id : duel.allPlayers()) activeByPlayer.put(id, duel);
 
@@ -851,11 +853,7 @@ public final class CasualDuelManager implements Listener {
         if (duel.isDestructible()) {
             arenas.addArenaBuilder(duel.arenaId, p.getUniqueId());
         }
-        WorldBorder wb = Bukkit.createWorldBorder();
-        wb.setCenter(arena.centerX(), arena.centerZ());
-        wb.setSize(duel.borderSize);
-        wb.setWarningDistance(6);
-        p.setWorldBorder(wb);
+        borders.show(p, duel.border);
     }
 
     private void startDuelLoop() {
@@ -874,14 +872,15 @@ public final class CasualDuelManager implements Listener {
                 int sdRemain = 0;
 
                 // Anti-Stall Sudden Death & Damage Tie-Breaker!
-                if (sdEnabled && !duel.graceActive) {
+                if (sdEnabled && !duel.graceActive && !duel.snapshots.isEmpty()) {
                     if (!duel.suddenDeathActive && elapsedSec >= sdTriggerSec) {
                         duel.suddenDeathActive = true;
                         duel.suddenDeathStartedMs = now;
-                        duel.borderSize = sdBorderSize;
+                        double target = Math.min(sdBorderSize, duel.border.size());
+                        borders.shrink(duel.border, target, 15L);
                         Set<UUID> all = duel.allPlayers();
                         hud.broadcastTitle(all, "<red><bold>⚡ SUDDEN DEATH! ⚡</bold></red>",
-                                "<yellow>Border shrinking to " + (int) sdBorderSize + "x" + (int) sdBorderSize + " — Highest damage wins in " + sdTiebreakSec + "s!</yellow>",
+                                "<yellow>Border shrinking to " + (int) target + "x" + (int) target + " — Highest damage wins in " + sdTiebreakSec + "s!</yellow>",
                                 100, 1800, 300);
                         for (UUID id : all) {
                             Player p = Bukkit.getPlayer(id);
@@ -889,28 +888,19 @@ public final class CasualDuelManager implements Listener {
                             p.playSound(p.getLocation(), Sound.ENTITY_ENDER_DRAGON_GROWL, 0.7f, 1.1f);
                             if (duel.aliveA.contains(id) || duel.aliveB.contains(id)) {
                                 p.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 20 * 120, 0, false, false, false));
-                                if (arena != null) {
-                                    WorldBorder wb = Bukkit.createWorldBorder();
-                                    wb.setCenter(arena.centerX(), arena.centerZ());
-                                    wb.setSize(Math.min(60.0, arena.playableRadius() * 2.0));
-                                    wb.changeSize(sdBorderSize, 20L * 15L);
-                                    wb.setWarningDistance(4);
-                                    p.setWorldBorder(wb);
-                                }
                             }
                         }
                     } else if (duel.suddenDeathActive) {
                         long sdElapsed = (now - duel.suddenDeathStartedMs) / 1000L;
                         sdRemain = (int) Math.max(0L, sdTiebreakSec - sdElapsed);
                         // Real Sudden Death border damage!
-                        if (arena != null && sdElapsed >= 15L) {
-                            double half = sdBorderSize / 2.0;
+                        if (arena != null) {
                             for (UUID id : duel.allPlayers()) {
                                 if (!duel.aliveA.contains(id) && !duel.aliveB.contains(id)) continue;
                                 Player p = Bukkit.getPlayer(id);
                                 if (p == null || !p.isOnline() || p.isDead()) continue;
-                                double out = Math.max(Math.abs(p.getLocation().getX() - arena.centerX()),
-                                        Math.abs(p.getLocation().getZ() - arena.centerZ())) - half;
+                                Location loc = p.getLocation();
+                                double out = duel.border.distanceOutside(loc.getX(), loc.getZ());
                                 if (out > 0.0) {
                                     p.damage(2.5);
                                     p.sendActionBar(FormatUtil.mm("<red><bold>⚡ SUDDEN DEATH BORDER! Move to center!</bold></red>"));
@@ -1063,7 +1053,7 @@ public final class CasualDuelManager implements Listener {
 
     private void restoreDuelist(ActiveDuel duel, Player p) {
         if (p == null) return;
-        p.setWorldBorder(null);
+        borders.clear(p);
         hud.clearForPlayer(p);
         if (p.isOnline() && !p.isDead()) {
             PlayerSnapshot snap = duel.snapshots.remove(p.getUniqueId());
@@ -1364,6 +1354,7 @@ public final class CasualDuelManager implements Listener {
         event.setKeepInventory(true);
         event.setKeepLevel(true);
 
+        borders.clear(victim);
         duel.aliveA.remove(id);
         duel.aliveB.remove(id);
 

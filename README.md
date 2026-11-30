@@ -1,6 +1,6 @@
 <div align="center">
 
-# Clasher Events `v2.7.3`
+# Clasher Events `v2.7.4`
 
 ### Zero-Dependency Pro Competitive PvP Tournament & Events Engine for Paper 26.2+
 
@@ -9,12 +9,26 @@ A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — 
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
 ![Paper](https://img.shields.io/badge/Paper-26.2%2B-38bdf8)
 ![Dependencies](https://img.shields.io/badge/Required%20Deps-Zero-10b981)
-![Tests](https://img.shields.io/badge/JUnit%205-22%20Passing-brightgreen)
-![Release](https://img.shields.io/badge/Version-2.7.3-a855f7)
+![Tests](https://img.shields.io/badge/JUnit%205-tests-brightgreen)
+![Release](https://img.shields.io/badge/Version-2.7.4-a855f7)
 
 [Source](https://github.com/Pranjal3125/clasher-events) · [Releases](https://github.com/Pranjal3125/clasher-events/releases) · [Issues](https://github.com/Pranjal3125/clasher-events/issues)
 
 </div>
+
+## Running a 50–60 player 2v2 tournament
+
+1. Set `registration.max-players` to `60` in `plugins/ClasherEvents/config.yml` and run `/ce reload`. The default is 32. Allow enough server slots for players and staff.
+2. Run `/ce create tournament sword 2v2`. The last argument sets the maximum players **on each side** of every match. Use `1v1`, `3v3`, or `4v4` for the other formats. The kit is independent of team size.
+3. For a manual start, run `/ce pause` during registration. Players use `/event join`. To choose a partner, both join first, then one uses `/event squad invite <partner>` and the other uses `/event squad accept <leader>`. With the default `tournament.auto-fill-solos: true`, the plugin keeps existing pairs and pairs up solo entrants at start. An odd player count leaves one solo team.
+4. Inspect squads with `/ce tournament teams`. Optionally run `/ce tournament parallel on` for up to four simultaneous matches across available arenas. Run `/ce start` when ready. Players can follow `/event bracket`.
+
+50 players form 25 duos. Round one has 12 matches and one randomly assigned bye. 60 players form 30 duos and play 15 opening matches. Each loss eliminates a squad, except in the default best-of-three grand final, where the first squad to win two games takes the title.
+
+### Combat borders in v2.7.4
+
+Fighters see a border centered on their own arena in official events, parallel tournament matches, casual duels and both warmup pits. Warmup pits have a fixed border. During a shrink, the displayed wall, damage checks and pearl checks use the same current size. Pearls crossing the boundary are removed in flight and destinations are checked again at landing.
+
 
 ---
 
@@ -167,4 +181,4 @@ A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — 
 mvn clean package
 ```
 
-Runs all **19 JUnit 5 tests** (parsing all 19 `.schem` files — 8 Grand Arenas, 8 Dedicated 1v1 Duel Arenas with zero void holes, Flagship Imperial Sky Citadel Lobby, Grand Esports Tournament Hall & Winner Podium — validating every Paper 26.2 block material, verifying all spawns & skyboxes, testing `TournamentSquadManager` invites/auto-fill/Bo3 Grand Finals, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-2.5.0.jar`.
+Runs the JUnit 5 suite (parsing all 19 `.schem` files — 8 Grand Arenas, 8 Dedicated 1v1 Duel Arenas with zero void holes, Flagship Imperial Sky Citadel Lobby, Grand Esports Tournament Hall & Winner Podium — validating every Paper 26.2 block material, verifying all spawns & skyboxes, testing `TournamentSquadManager` invites/auto-fill/Bo3 Grand Finals, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-2.7.4.jar`.

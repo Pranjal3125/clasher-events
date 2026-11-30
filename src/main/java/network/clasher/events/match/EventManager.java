@@ -30,7 +30,6 @@ import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
 import org.bukkit.Sound;
 import org.bukkit.World;
-import org.bukkit.WorldBorder;
 import org.bukkit.WorldCreator;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
@@ -113,6 +112,7 @@ public final class EventManager implements Listener {
     );
 
     private final JavaPlugin plugin;
+    private final CombatBorders borders;
     private final ArenaManager arenaManager;
     private final KitManager kitManager;
     private final DataStore data;
@@ -136,6 +136,7 @@ public final class EventManager implements Listener {
         final Set<UUID> aliveB = new LinkedHashSet<>();
         final ArenaBlockTracker tracker = new ArenaBlockTracker();
         boolean finished;
+        CombatBorders.Boundary border;
 
         ParallelMatch(String arenaId, TournamentSquadManager.TournamentTeam a, TournamentSquadManager.TournamentTeam b) {
             this.arenaId = arenaId;
@@ -202,11 +203,7 @@ public final class EventManager implements Listener {
     private UUID eventWinner;
     private long matchStartedAt;
 
-    // Active WorldBorder tracking so late-joiners/reconnectors never reset shrink progress & border deals REAL damage!
-    private double activeBorderStartSize = 140.0;
-    private double activeBorderTargetSize = 84.0;
-    private long activeBorderStartMs = 0L;
-    private long activeBorderEndMs = 0L;
+    private CombatBorders.Boundary activeBorder;
 
     // Pre-event Mode Vote & Tournament Kit Vote state
     private boolean modeVoteOpen;
@@ -229,9 +226,11 @@ public final class EventManager implements Listener {
             DataStore data,
             ArenaBlockTracker blockTracker,
             EventHudManager hud,
-            DiscordWebhookNotifier discord
+            DiscordWebhookNotifier discord,
+            CombatBorders borders
     ) {
         this.plugin = plugin;
+        this.borders = borders;
         this.arenaManager = arenaManager;
         this.kitManager = kitManager;
         this.data = data;
@@ -358,6 +357,7 @@ public final class EventManager implements Listener {
      */
     private void enterProSpectatorMode(Player p, Location dest) {
         if (p == null || !p.isOnline()) return;
+        borders.clear(p);
         clearModifiersOnPlayer(p);
         p.setFireTicks(0);
         p.setFallDistance(0f);
@@ -585,7 +585,10 @@ public final class EventManager implements Listener {
     public boolean isParticipant(UUID id) { return participants.contains(id); }
     public boolean isAlive(UUID id) { return alive.contains(id); }
     public boolean isSpectator(UUID id) { return participants.contains(id) && !alive.contains(id) && eventRunning; }
-    public boolean isArenaInUse(String arenaId) { return (eventOpen || eventRunning || celebrating) && selectedArena.equalsIgnoreCase(arenaId); }
+    public boolean isArenaInUse(String arenaId) {
+        if ((eventOpen || eventRunning || celebrating) && selectedArena.equalsIgnoreCase(arenaId)) return true;
+        return activeParallelMatches.stream().anyMatch(match -> match.arenaId.equalsIgnoreCase(arenaId));
+    }
     public DataStore data() { return data; }
 
     public void setPaused(boolean paused) {
@@ -1097,11 +1100,12 @@ public final class EventManager implements Listener {
     }
 
     public void startEvent() {
+        if (!eventOpen) return;
         if (eventMode == EventMode.TOURNAMENT) {
             startTournament();
             return;
         }
-        if (!eventOpen || participants.isEmpty()) {
+        if (participants.isEmpty()) {
             broadcast("<red>No event is open or no players joined.</red>");
             stopEvent("No participants");
             return;
@@ -1121,6 +1125,7 @@ public final class EventManager implements Listener {
             return;
         }
 
+        cancelCountdown();
         eventOpen = false;
         eventRunning = true;
         paused = false;
@@ -1188,9 +1193,11 @@ public final class EventManager implements Listener {
         cancelGrace();
         if (!eventOpen && !eventRunning && !celebrating && participants.isEmpty() && snapshots.isEmpty()) return;
 
+        activeBorder = null;
         String arenaToClean = selectedArena;
         // Roll back any active parallel early-round arenas cleanly too
         for (ParallelMatch pm : new ArrayList<>(activeParallelMatches)) {
+            pm.finished = true;
             arenaManager.setArenaBuildAllowed(pm.arenaId, false);
             if (immediateShutdown) pm.tracker.rollbackImmediate();
             else pm.tracker.rollbackBatched(plugin, Math.max(100, plugin.getConfig().getInt("arenas.rollback-blocks-per-tick", 300)),
@@ -1360,7 +1367,7 @@ public final class EventManager implements Listener {
         BukkitTask dc = disconnectTasks.remove(id);
         if (dc != null) dc.cancel();
 
-        clearPlayerBorder(player);
+        borders.clear(player);
         clearModifiersOnPlayer(player);
         exitProSpectatorMode(player);
         autoCamHosts.remove(id);
@@ -1380,6 +1387,10 @@ public final class EventManager implements Listener {
     public void forceLateJoin(CommandSender sender, String playerName) {
         if (!eventRunning || eventOpen || celebrating) {
             sender.sendMessage(FormatUtil.mm("<red>Late join is only available while an event is actively running.</red>"));
+            return;
+        }
+        if (eventMode == EventMode.TOURNAMENT) {
+            sender.sendMessage(FormatUtil.mm("<yellow>Tournament teams are locked once the bracket starts.</yellow>"));
             return;
         }
         Player target = Bukkit.getPlayerExact(playerName);
@@ -1963,6 +1974,7 @@ public final class EventManager implements Listener {
             blockTracker.startTracking(arenaManager.sharedWorldName(), arena);
             arenaManager.setArenaBuildAllowed(selectedArena, isDestructibleCurrentMatch());
         }
+        cancelCountdown();
         eventOpen = false;
         eventRunning = true;
         paused = false;
@@ -2117,10 +2129,15 @@ public final class EventManager implements Listener {
         for (String id : candidates) {
             if (!pool.contains(id)) pool.add(id);
         }
+        pool.removeIf(id -> {
+            Arena arena = arenaManager.get(id);
+            return arena == null || arenaManager.spawns(arena, "final").size() < 2;
+        });
         return pool;
     }
 
     private void launchParallelTournamentBatch(List<TournamentSquadManager.MatchPair> batch, List<String> arenaPool) {
+        activeBorder = null;
         alive.clear();
         teams.clear();
         activeParallelMatches.clear();
@@ -2152,16 +2169,21 @@ public final class EventManager implements Listener {
             arenaManager.setArenaBuildAllowed(aId, isDestructibleCurrentMatch());
             activeParallelMatches.add(pm);
 
-            for (Player p : pA) { pm.aliveA.add(p.getUniqueId()); parallelByPlayer.put(p.getUniqueId(), pm); }
-            for (Player p : pB) { pm.aliveB.add(p.getUniqueId()); parallelByPlayer.put(p.getUniqueId(), pm); }
-
-            final List<Player> fA = pA;
-            final List<Player> fB = pB;
-            final List<Location> fPts = pts;
             launchActions.add(() -> {
-                if (!eventRunning || pm.finished) return;
-                prepareTournamentSide(fA, 1, fPts.get(0), a, aId);
-                prepareTournamentSide(fB, 2, fPts.get(1), a, aId);
+                if (pm.finished) return;
+                List<Player> readyA = onlineMembers(mp.teamA());
+                List<Player> readyB = onlineMembers(mp.teamB());
+                for (Player p : readyA) { pm.aliveA.add(p.getUniqueId()); parallelByPlayer.put(p.getUniqueId(), pm); }
+                for (Player p : readyB) { pm.aliveB.add(p.getUniqueId()); parallelByPlayer.put(p.getUniqueId(), pm); }
+                if (readyA.isEmpty() || readyB.isEmpty()) {
+                    checkParallelMatchEnd(pm);
+                    return;
+                }
+                prepareTournamentSide(readyA, 1, pts.get(0), a, aId);
+                prepareTournamentSide(readyB, 2, pts.get(1), a, aId);
+                pm.border = createPhaseBorder(a, squads.isTeamMode() ? "wave2" : "final", readyA.size() + readyB.size(), a.playableRadius() * 2.0);
+                for (Player player : readyA) borders.show(player, pm.border);
+                for (Player player : readyB) borders.show(player, pm.border);
             });
             if (summary.length() > 0) summary.append(" <dark_gray>|</dark_gray> ");
             summary.append("<red>").append(FormatUtil.escape(mp.teamA().name())).append("</red> <gray>vs</gray> <blue>")
@@ -2172,15 +2194,13 @@ public final class EventManager implements Listener {
             Bukkit.getScheduler().runTaskLater(plugin, this::startNextTournamentMatch, 20L);
             return;
         }
-        java.util.concurrent.atomic.AtomicInteger pendingArenas = new java.util.concurrent.atomic.AtomicInteger(activeParallelMatches.size());
-        for (int i = 0; i < activeParallelMatches.size(); i++) {
-            ParallelMatch pm = activeParallelMatches.get(i);
-            Runnable spawnAction = launchActions.get(i);
+        List<ParallelMatch> batchMatches = List.copyOf(activeParallelMatches);
+        java.util.concurrent.atomic.AtomicInteger pendingArenas = new java.util.concurrent.atomic.AtomicInteger(batchMatches.size());
+        for (ParallelMatch pm : batchMatches) {
             arenaManager.ensureArenaReady(pm.arenaId, null, () -> {
-                spawnAction.run();
-                if (pendingArenas.decrementAndGet() == 0 && eventRunning) {
-                    startGracePeriod(alive, "Parallel Round " + squads.currentRound());
-                }
+                if (pendingArenas.decrementAndGet() != 0 || !eventRunning || pm.finished) return;
+                launchActions.forEach(Runnable::run);
+                if (!alive.isEmpty()) startGracePeriod(alive, "Parallel Round " + squads.currentRound());
             });
         }
         broadcast("<aqua><bold>⚡ PARALLEL ROUND " + squads.currentRound() + " (" + activeParallelMatches.size() + " Matches Live!)</bold></aqua> — " + summary);
@@ -2205,10 +2225,10 @@ public final class EventManager implements Listener {
             alive.remove(id);
             teams.remove(id);
             parallelByPlayer.remove(id);
+            if (!participants.contains(id)) continue;
             spectators.add(id);
             Player p = Bukkit.getPlayer(id);
             if (p != null) {
-                clearPlayerBorder(p);
                 enterProSpectatorMode(p, audLoc);
             }
         }
@@ -2232,7 +2252,7 @@ public final class EventManager implements Listener {
         List<Player> out = new ArrayList<>();
         for (UUID m : team.members()) {
             Player p = Bukkit.getPlayer(m);
-            if (p != null && p.isOnline()) out.add(p);
+            if (p != null && p.isOnline() && participants.contains(m)) out.add(p);
         }
         return out;
     }
@@ -2273,6 +2293,7 @@ public final class EventManager implements Listener {
         // Check any active parallel matches first!
         if (!activeParallelMatches.isEmpty()) {
             for (ParallelMatch pm : new ArrayList<>(activeParallelMatches)) {
+                if (pm.border == null) continue;
                 pm.aliveA.removeIf(uid -> !alive.contains(uid));
                 pm.aliveB.removeIf(uid -> !alive.contains(uid));
                 checkParallelMatchEnd(pm);
@@ -2300,6 +2321,7 @@ public final class EventManager implements Listener {
         if (active == null) return;
         cancelGrace();
         tournamentSuddenDeathActive = false;
+        activeBorder = null;
 
         // Move active fighters back to spectator gallery & clear their borders
         Arena arena = arenaManager.get(selectedArena);
@@ -2308,9 +2330,9 @@ public final class EventManager implements Listener {
         matchPlayers.addAll(active.teamA().members());
         matchPlayers.addAll(active.teamB().members());
         for (UUID id : matchPlayers) {
+            if (!participants.contains(id)) continue;
             Player p = Bukkit.getPlayer(id);
             if (p != null) {
-                clearPlayerBorder(p);
                 enterProSpectatorMode(p, audLoc);
             }
             spectators.add(id);
@@ -2737,7 +2759,7 @@ public final class EventManager implements Listener {
 
                 // Anti-Stall Sudden Death & Damage Tie-Breaker for Tournament Center-Stage Matches!
                 if (eventMode == EventMode.TOURNAMENT && squads.currentMatchup() != null
-                        && !gracePeriodActive && plugin.getConfig().getBoolean("sudden-death.enabled", true)) {
+                        && activeBorder != null && !gracePeriodActive && plugin.getConfig().getBoolean("sudden-death.enabled", true)) {
                     long sdTrigger = Math.max(30L, plugin.getConfig().getLong("sudden-death.tournament-match-seconds", 180L));
                     long sdTiebreak = Math.max(15L, plugin.getConfig().getLong("sudden-death.tiebreak-after-seconds", 60L));
                     double sdBorder = Math.max(8.0, plugin.getConfig().getDouble("sudden-death.border-size", 12.0));
@@ -2745,19 +2767,11 @@ public final class EventManager implements Listener {
                     if (!tournamentSuddenDeathActive && matchElapsed >= sdTrigger) {
                         tournamentSuddenDeathActive = true;
                         tournamentSdStartedMs = now;
-                        if (arena != null) {
-                            double cur = currentBorderSize();
-                            activeBorderStartSize = cur;
-                            activeBorderTargetSize = sdBorder;
-                            activeBorderStartMs = now;
-                            activeBorderEndMs = now + 15_000L;
-                            for (UUID fid : alive) {
-                                Player fp = Bukkit.getPlayer(fid);
-                                if (fp != null) {
-                                    applyBorderToPlayer(fp, arena, cur, sdBorder, 15L);
-                                    fp.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 20 * 120, 0, false, false, false));
-                                }
-                            }
+                        sdBorder = Math.min(sdBorder, activeBorder.size());
+                        borders.shrink(activeBorder, sdBorder, 15L);
+                        for (UUID fid : alive) {
+                            Player fp = Bukkit.getPlayer(fid);
+                            if (fp != null) fp.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 20 * 120, 0, false, false, false));
                         }
                         hud.broadcastTitle(participants, "<red><bold>⚡ SUDDEN DEATH! ⚡</bold></red>",
                                 "<yellow>Border closing to " + (int) sdBorder + "x" + (int) sdBorder + " — Highest damage wins in " + sdTiebreak + "s!</yellow>",
@@ -2777,15 +2791,15 @@ public final class EventManager implements Listener {
 
                 // Enforce REAL WorldBorder damage every second (Paper per-player virtual borders are visual-only!)
                 if (arena != null && !gracePeriodActive) {
-                    double curSize = currentBorderSize();
-                    double halfSize = curSize / 2.0;
                     double baseBorderDmg = Math.max(0.5, plugin.getConfig().getDouble("world-border.damage-per-second", 2.0));
                     for (UUID fighterId : new ArrayList<>(alive)) {
                         Player fighter = Bukkit.getPlayer(fighterId);
                         if (fighter == null || !fighter.isOnline() || fighter.isDead()) continue;
                         if (!fighter.getWorld().getName().equalsIgnoreCase(arenaManager.sharedWorldName())) continue;
                         Location loc = fighter.getLocation();
-                        double distOutside = Math.max(Math.abs(loc.getX() - arena.centerX()), Math.abs(loc.getZ() - arena.centerZ())) - halfSize;
+                        CombatBorders.Boundary border = borders.of(fighterId);
+                        if (border == null) continue;
+                        double distOutside = border.distanceOutside(loc.getX(), loc.getZ());
                         if (distOutside > 0.0) {
                             double dmg = baseBorderDmg + Math.min(4.0, distOutside * 0.25);
                             fighter.damage(dmg);
@@ -2812,6 +2826,9 @@ public final class EventManager implements Listener {
                                     + " <gray>vs</gray> <blue>" + FormatUtil.escape(m.teamB().name()) + " (" + aliveB + ")</blue>" + seriesTxt,
                             1.0f, m.grandFinal() ? BossBar.Color.PURPLE : BossBar.Color.YELLOW, participants
                     );
+                } else if (!activeParallelMatches.isEmpty()) {
+                    hud.updateBossBar("<gold>Tournament Round " + squads.currentRound() + "</gold> • "
+                            + activeParallelMatches.size() + " matches", 1.0f, BossBar.Color.YELLOW, participants);
                 } else {
                     hud.updateBossBar(
                             "<gold><bold>" + FormatUtil.escape(eventMode.displayName()) + "</bold></gold> <dark_gray>|</dark_gray> <green>"
@@ -2828,10 +2845,10 @@ public final class EventManager implements Listener {
                     Player viewer = Bukkit.getPlayer(id);
                     if (viewer != null) {
                         // Don't overwrite border-damage alert for fighters outside border
-                        if (arena != null && alive.contains(id)) {
-                            double half = currentBorderSize() / 2.0;
+                        CombatBorders.Boundary border = borders.of(id);
+                        if (border != null && alive.contains(id)) {
                             Location l = viewer.getLocation();
-                            if (Math.max(Math.abs(l.getX() - arena.centerX()), Math.abs(l.getZ() - arena.centerZ())) > half) continue;
+                            if (border.distanceOutside(l.getX(), l.getZ()) > 0) continue;
                         }
                         viewer.sendActionBar(actionBar);
                     }
@@ -2848,11 +2865,12 @@ public final class EventManager implements Listener {
             for (UUID id : participants) {
                 Player viewer = Bukkit.getPlayer(id);
                 if (viewer == null || !viewer.isOnline()) continue;
+                CombatBorders.Boundary border = borders.of(id);
                 List<String> extraLines = buildSidebarExtras(id);
                 hud.updateSidebar(
                         viewer,
                         displayMode,
-                        arenaLabel,
+                        border != null ? border.arena.displayName() : arenaLabel,
                         phase,
                         alive.size(),
                         participants.size(),
@@ -2862,7 +2880,7 @@ public final class EventManager implements Listener {
                         countdownRemaining,
                         eventOpen,
                         elapsedSec,
-                        liveBorderInt,
+                        border != null ? (int) Math.round(border.size()) : liveBorderInt,
                         teamSnapshot,
                         extraLines
                 );
@@ -2902,89 +2920,48 @@ public final class EventManager implements Listener {
     // -------------------------------------------------------------------------
 
     public double currentBorderSize() {
-        long now = System.currentTimeMillis();
-        if (activeBorderEndMs <= activeBorderStartMs || now >= activeBorderEndMs) {
-            return activeBorderTargetSize;
+        return activeBorder == null ? 0 : activeBorder.size();
+    }
+
+    private CombatBorders.Boundary createPhaseBorder(Arena arena, String phaseName, int fighterCount, double startSize) {
+        double maxArenaDiameter = Math.max(1.0, arena.playableRadius() * 2.0);
+        double defaultSize = phaseName.equals("wave1") ? 84.0 : phaseName.equals("wave2") ? 52.0 : 26.0;
+        double configuredTarget = plugin.getConfig().getDouble("world-border." + phaseName + ".size", defaultSize);
+        double targetSize = Math.min(maxArenaDiameter, configuredTarget);
+        if (plugin.getConfig().getBoolean("world-border.dynamic-shrink", true)) {
+            targetSize = Math.min(targetSize, EventMode.calculateDynamicBorderSize(Math.max(2, fighterCount), maxArenaDiameter));
         }
-        double frac = (double) (now - activeBorderStartMs) / (double) (activeBorderEndMs - activeBorderStartMs);
-        frac = Math.max(0.0, Math.min(1.0, frac));
-        return activeBorderStartSize + (activeBorderTargetSize - activeBorderStartSize) * frac;
+        long shrinkSeconds = Math.max(0L, plugin.getConfig().getLong("world-border." + phaseName + ".shrink-seconds", 60L));
+        CombatBorders.Boundary border = borders.create(arena, arenaManager.sharedWorldName(), Math.min(startSize, maxArenaDiameter));
+        borders.shrink(border, targetSize, shrinkSeconds);
+        return border;
     }
 
     private void applyPhaseBorder(String phaseName) {
         Arena arena = arenaManager.get(selectedArena);
         if (arena == null) return;
-        double maxArenaDiameter = Math.max(20.0, arena.playableRadius() * 2.0);
-        double defaultSize = phaseName.equals("wave1") ? 84.0 : phaseName.equals("wave2") ? 52.0 : 26.0;
-        double configuredTarget = plugin.getConfig().getDouble("world-border." + phaseName + ".size", defaultSize);
-        double targetSize = Math.min(maxArenaDiameter, configuredTarget);
-        if (plugin.getConfig().getBoolean("world-border.dynamic-shrink", true)) {
-            targetSize = Math.min(targetSize, EventMode.calculateDynamicBorderSize(Math.max(2, alive.size()), maxArenaDiameter));
-        }
-        long shrinkSeconds = Math.max(0L, plugin.getConfig().getLong("world-border." + phaseName + ".shrink-seconds", 60L));
-        double startSize = Math.max(targetSize, maxArenaDiameter);
-
-        long now = System.currentTimeMillis();
-        this.activeBorderStartSize = startSize;
-        this.activeBorderTargetSize = targetSize;
-        this.activeBorderStartMs = now;
-        this.activeBorderEndMs = now + shrinkSeconds * 1000L;
-
+        activeBorder = createPhaseBorder(arena, phaseName, alive.size(),
+                activeBorder == null ? arena.playableRadius() * 2.0 : activeBorder.size());
         for (UUID id : alive) {
-            Player fighter = Bukkit.getPlayer(id);
-            if (fighter != null) applyBorderToPlayer(fighter, arena, startSize, targetSize, shrinkSeconds);
+            Player player = Bukkit.getPlayer(id);
+            if (player != null) borders.show(player, activeBorder);
         }
     }
 
     private void shrinkBorderForAliveCount(int aliveCount) {
-        if (!plugin.getConfig().getBoolean("world-border.dynamic-shrink", true)) return;
-        Arena arena = arenaManager.get(selectedArena);
-        if (arena == null || aliveCount < 2) return;
-        double maxArenaDiameter = Math.max(20.0, arena.playableRadius() * 2.0);
-        double desired = EventMode.calculateDynamicBorderSize(aliveCount, maxArenaDiameter);
-        if (desired >= activeBorderTargetSize - 1.5) return; // Already at or tighter than this tier
-
-        double current = currentBorderSize();
+        if (activeBorder == null || aliveCount < 2 || !plugin.getConfig().getBoolean("world-border.dynamic-shrink", true)) return;
+        double desired = EventMode.calculateDynamicBorderSize(aliveCount, activeBorder.arena.playableRadius() * 2.0);
+        if (desired >= activeBorder.targetSize - 1.5) return;
         long shrinkSec = Math.max(5L, plugin.getConfig().getLong("world-border.dynamic-shrink-seconds", 25L));
-        long now = System.currentTimeMillis();
-        this.activeBorderStartSize = current;
-        this.activeBorderTargetSize = desired;
-        this.activeBorderStartMs = now;
-        this.activeBorderEndMs = now + shrinkSec * 1000L;
-
-        for (UUID id : alive) {
-            Player fighter = Bukkit.getPlayer(id);
-            if (fighter != null) applyBorderToPlayer(fighter, arena, current, desired, shrinkSec);
-        }
+        borders.shrink(activeBorder, desired, shrinkSec);
         broadcast("<red>⚠ Border shrinking to <gold><bold>" + (int) Math.round(desired) + "x" + (int) Math.round(desired)
                 + "</bold></gold> for <yellow>" + aliveCount + "</yellow> remaining fighters!</red>");
     }
 
     private void applyCurrentBorderToPlayer(Player fighter) {
-        Arena arena = arenaManager.get(selectedArena);
-        if (arena == null || fighter == null) return;
-        double cur = currentBorderSize();
-        long remainSec = Math.max(0L, (activeBorderEndMs - System.currentTimeMillis()) / 1000L);
-        applyBorderToPlayer(fighter, arena, cur, activeBorderTargetSize, remainSec);
-    }
-
-    private void applyBorderToPlayer(Player fighter, Arena arena, double startSize, double targetSize, long shrinkSeconds) {
-        WorldBorder border = Bukkit.createWorldBorder();
-        border.setCenter(arena.centerX(), arena.centerZ());
-        border.setDamageBuffer(0.0);
-        border.setDamageAmount(1.0);
-        border.setSize(Math.max(10.0, startSize));
-        if (shrinkSeconds > 0 && targetSize < startSize) {
-            border.changeSize(Math.max(10.0, targetSize), shrinkSeconds * 20L);
-        } else {
-            border.setSize(Math.max(10.0, targetSize));
-        }
-        border.setWarningDistance(8);
-        fighter.setWorldBorder(border);
-    }
-
-    private void clearPlayerBorder(Player player) {
-        player.setWorldBorder(null);
+        ParallelMatch match = parallelByPlayer.get(fighter.getUniqueId());
+        CombatBorders.Boundary border = match == null ? activeBorder : match.border;
+        if (border != null) borders.show(fighter, border);
     }
 
     // -------------------------------------------------------------------------
@@ -3023,7 +3000,7 @@ public final class EventManager implements Listener {
         for (Map.Entry<UUID, PlayerSnapshot> entry : new HashMap<>(snapshots).entrySet()) {
             Player player = Bukkit.getPlayer(entry.getKey());
             if (player != null && !player.isDead()) {
-                clearPlayerBorder(player);
+                borders.clear(player);
                 clearModifiersOnPlayer(player);
                 exitProSpectatorMode(player);
                 hud.clearForPlayer(player);
@@ -4042,6 +4019,7 @@ public final class EventManager implements Listener {
         Player victim = event.getEntity();
         UUID id = victim.getUniqueId();
         if (!alive.remove(id)) return;
+        borders.clear(victim);
         eliminationOrder.add(id);
         spectators.add(id);
 
@@ -4173,18 +4151,27 @@ public final class EventManager implements Listener {
     @EventHandler
     public void onJoin(PlayerJoinEvent event) {
         UUID id = event.getPlayer().getUniqueId();
-        if (disconnectedFighters.contains(id) && eventRunning && !celebrating) {
+        if (eventRunning && !celebrating && participants.contains(id)
+                && (disconnectedFighters.contains(id) || spectators.contains(id))) {
             BukkitTask timer = disconnectTasks.remove(id);
             if (timer != null) timer.cancel();
             disconnectedFighters.remove(id);
-            participants.add(id);
-            alive.add(id);
-            spectators.remove(id);
-            lastMovementAt.put(id, System.currentTimeMillis());
+            if (alive.contains(id)) {
+                spectators.remove(id);
+                lastMovementAt.put(id, System.currentTimeMillis());
+            }
             Bukkit.getScheduler().runTask(plugin, () -> {
                 Player player = event.getPlayer();
-                Arena arena = arenaManager.get(selectedArena);
-                List<Location> points = arena == null ? List.of() : arenaManager.spawns(arena, phase.equals("final") ? "final" : phase);
+                if (!eventRunning || !participants.contains(id) || !player.isOnline()) return;
+                if (!alive.contains(id)) {
+                    Arena main = arenaManager.get(selectedArena);
+                    spectators.add(id);
+                    enterProSpectatorMode(player, main == null ? null : arenaManager.firstSpawn(main, "audience"));
+                    return;
+                }
+                Arena arena = arenaManager.get(arenaIdForPlayer(id));
+                String spawnPhase = eventMode == EventMode.TOURNAMENT ? "final" : phase;
+                List<Location> points = arena == null ? List.of() : arenaManager.spawns(arena, spawnPhase);
                 if (!points.isEmpty()) player.teleport(points.get(random.nextInt(points.size())));
                 player.setGameMode(GameMode.SURVIVAL);
                 exitProSpectatorMode(player);
@@ -4237,7 +4224,7 @@ public final class EventManager implements Listener {
         afkWarned.remove(id);
         lastMovementAt.remove(id);
         lastCombatAt.remove(id);
-        clearPlayerBorder(event.getPlayer());
+        borders.clear(event.getPlayer());
         hud.clearForPlayer(event.getPlayer());
         if (eventRunning && !celebrating && alive.contains(id)) {
             long graceSec = Math.max(10L, plugin.getConfig().getLong("disconnect-grace-seconds", 60L));

@@ -90,12 +90,14 @@ public record Arena(
      * Strict fighter containment check (prevents pearling over walls, towering to skybox, or escaping to void).
      */
     public boolean isInsideCombatBounds(double x, double y, double z) {
+        return y >= pasteY + 0.5 && y <= combatMaxY() && isInsideCombatFootprint(x, z);
+    }
+
+    public boolean isInsideCombatFootprint(double x, double z) {
         double dx = x - centerX();
         double dz = z - centerZ();
         double r = playableRadius();
-        return (dx * dx + dz * dz) <= r * r
-                && y >= pasteY + 0.5
-                && y <= combatMaxY();
+        return (dx * dx + dz * dz) <= r * r;
     }
 
     /**
