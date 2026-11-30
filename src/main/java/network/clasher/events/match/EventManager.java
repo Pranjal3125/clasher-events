@@ -3088,6 +3088,10 @@ public final class EventManager implements Listener {
     }
 
     public Location configuredLocation(String key) {
+        if (arenaManager.usesFlatWorld()) {
+            World world = arenaManager.getOrCreateSharedWorld(null);
+            return world == null ? null : arenaManager.sharedHubLocation(world, key);
+        }
         String path = "locations." + key;
         if (!plugin.getConfig().contains(path) && key.equals("lobby") && plugin.getConfig().contains("lobby")) {
             path = "lobby";
@@ -3114,7 +3118,7 @@ public final class EventManager implements Listener {
 
     public Location lobbyLocation() {
         Location loc = configuredLocation("lobby");
-        if (loc != null) return loc;
+        if (loc != null || arenaManager.usesFlatWorld()) return loc;
         return Bukkit.getWorlds().isEmpty() ? null : Bukkit.getWorlds().get(0).getSpawnLocation();
     }
 
@@ -3162,6 +3166,11 @@ public final class EventManager implements Listener {
     public void setNamedLocation(Player player, String key) {
         String path = "locations." + key;
         Location loc = player.getLocation();
+        if (!arenaManager.allowsLocationIn(player.getWorld().getName())) {
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>Use /ce tp lobby and stand inside "
+                    + FormatUtil.escape(arenaManager.sharedWorldName()) + " to set an event location.</red>"));
+            return;
+        }
         plugin.getConfig().set(path + ".world", loc.getWorld().getName());
         plugin.getConfig().set(path + ".x", loc.getX());
         plugin.getConfig().set(path + ".y", loc.getY());

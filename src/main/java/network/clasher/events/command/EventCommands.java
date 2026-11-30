@@ -522,7 +522,8 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                     + "</yellow> <dark_gray>|</dark_gray> <gold>Open:</gold> <white>" + events.isEventOpen()
                     + "</white> <dark_gray>|</dark_gray> <gold>Running:</gold> <white>" + events.isEventRunning()
                     + "</white> <dark_gray>|</dark_gray> <gold>Players:</gold> <green>" + events.participants().size() + "</green>"
-                    + " <dark_gray>|</dark_gray> <gold>Alive:</gold> <green>" + events.alive().size() + "</green>"));
+                    + " <dark_gray>|</dark_gray> <gold>Alive:</gold> <green>" + events.alive().size() + "</green>"
+                    + "<newline><gold>Event world:</gold> <white>" + FormatUtil.escape(arenas.worldStatus()) + "</white>"));
             case "reload" -> {
                 plugin.reloadAll();
                 sender.sendMessage(FormatUtil.mm("<green>Clasher Events config, arenas, and kits reloaded.</green>"));

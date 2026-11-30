@@ -14,8 +14,11 @@ branding:
 setup:
   locked-structures: []
 
+# World settings take effect on server restart. Use a new world name when switching terrain.
 shared-world: clasher_events
-use-void-world: true
+# flat = native superflat without structures, void = empty chunks, normal = vanilla terrain.
+# Flat mode keeps event locations in shared-world. Older configs may still use use-void-world.
+world-generation: flat
 
 # true  = Dedicated Event Server (returns players to configured event lobby)
 # false = Single-Server SMP (returns players to their exact pre-event survival location)

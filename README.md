@@ -1,6 +1,6 @@
 <div align="center">
 
-# Clasher Events `v2.7.5`
+# Clasher Events `v2.7.6`
 
 ### Zero-Dependency Pro Competitive PvP Tournament & Events Engine for Paper 26.2+
 
@@ -10,11 +10,31 @@ A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — 
 ![Paper](https://img.shields.io/badge/Paper-26.2%2B-38bdf8)
 ![Dependencies](https://img.shields.io/badge/Required%20Deps-Zero-10b981)
 ![Tests](https://img.shields.io/badge/JUnit%205-tests-brightgreen)
-![Release](https://img.shields.io/badge/Version-2.7.5-a855f7)
+![Release](https://img.shields.io/badge/Version-2.7.6-a855f7)
 
 [Source](https://github.com/Pranjal3125/clasher-events) · [Releases](https://github.com/Pranjal3125/clasher-events/releases) · [Issues](https://github.com/Pranjal3125/clasher-events/issues)
 
 </div>
+
+## Flat event world in v2.7.6
+
+Fresh installs use native superflat terrain with structures disabled. The lobby, central join NPC, tournament hall, podium, spectator areas, arenas and warmup pits share the event world. Flat mode uses the event hub when an old waiting location points elsewhere. SMP players still return to their saved survival location after leaving.
+
+To move an existing installation:
+
+1. Stop the server. Back up the plugin config and worlds, then replace the old plugin JAR. In `plugins/ClasherEvents/config.yml`, choose an unused world name and add the generation mode at the top level:
+
+   ```yaml
+   shared-world: clasher_events_flat
+   world-generation: flat
+   ```
+
+2. Start the server and run `/ce setup`. Wait for **All arenas pasted and ready!** Setup places the unlocked schematics and sets their hub spawn anchors. Copy any custom builds you want to keep into the new world. For locked hubs or arenas, copy the builds and set their spawns before opening registration.
+3. Run `/ce status` and check for `clasher_events_flat (configured flat, actual flat)`. Inspect the lobby with `/ce tp lobby` and the hall with `/ce tp tournament-lobby`.
+
+Existing world folders retain their generated chunks. The world name and generation mode take effect on restart. Older configs with only `use-void-world` keep their previous mode (`true` for void, `false` for normal). An explicit `world-generation` takes precedence.
+
+Version 2.7.6 also fixes startup on servers without WorldGuard. On an isolated Purpur 26.3 server, setup pasted all three hubs and 17 arenas, the generated event terrain had the expected bedrock, dirt and grass layers, and 2v2 registration opened successfully.
 
 ## Joining or watching from the lobby
 
@@ -28,6 +48,8 @@ Use `/event spectate` to watch, the compass to choose an active fighter, and `/e
 2. Run `/ce create tournament sword 2v2`. The last argument sets the maximum players **on each side** of every match. Use `1v1`, `3v3`, or `4v4` for the other formats. The kit is independent of team size.
 3. For a manual start, run `/ce pause` during registration. Players use `/event join`. To choose a partner, both join first, then one uses `/event squad invite <partner>` and the other uses `/event squad accept <leader>`. With the default `tournament.auto-fill-solos: true`, the plugin keeps existing pairs and pairs up solo entrants at start. An odd player count leaves one solo team.
 4. Inspect squads with `/ce tournament teams`. Optionally run `/ce tournament parallel on` for up to four simultaneous matches across available arenas. Run `/ce start` when ready. Players can follow `/event bracket`.
+
+The bundled configuration has 9 main arenas for team tournaments and 8 dedicated duel arenas. By default one bracket match runs at a time. In parallel play the plugin starts batches of up to four eligible matches. Other squads keep their bracket spots and can spectate until the next batch starts.
 
 50 players form 25 duos. Round one has 12 matches and one randomly assigned bye. 60 players form 30 duos and play 15 opening matches. Each loss eliminates a squad, except in the default best-of-three grand final, where the first squad to win two games takes the title.
 
@@ -187,4 +209,4 @@ Fighters see a border centered on their own arena in official events, parallel t
 mvn clean package
 ```
 
-Runs the JUnit 5 suite (parsing all 19 `.schem` files — 8 Grand Arenas, 8 Dedicated 1v1 Duel Arenas with zero void holes, Flagship Imperial Sky Citadel Lobby, Grand Esports Tournament Hall & Winner Podium — validating every Paper 26.2 block material, verifying all spawns & skyboxes, testing `TournamentSquadManager` invites/auto-fill/Bo3 Grand Finals, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-2.7.5.jar`.
+Runs the JUnit 5 suite (parsing all 19 `.schem` files — 8 Grand Arenas, 8 Dedicated 1v1 Duel Arenas with zero void holes, Flagship Imperial Sky Citadel Lobby, Grand Esports Tournament Hall & Winner Podium — validating every Paper 26.2 block material, verifying all spawns & skyboxes, testing `TournamentSquadManager` invites/auto-fill/Bo3 Grand Finals, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-2.7.6.jar`.

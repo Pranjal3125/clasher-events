@@ -1,14 +1,5 @@
 package network.clasher.events.arena;
 
-import com.sk89q.worldguard.WorldGuard;
-import com.sk89q.worldguard.protection.flags.Flags;
-import com.sk89q.worldguard.protection.flags.StateFlag;
-import com.sk89q.worldguard.protection.managers.RegionManager;
-import com.sk89q.worldguard.protection.regions.ProtectedCuboidRegion;
-import com.sk89q.worldguard.protection.regions.ProtectedRegion;
-import com.sk89q.worldguard.protection.regions.RegionContainer;
-import com.sk89q.worldedit.bukkit.BukkitAdapter;
-import com.sk89q.worldedit.math.BlockVector3;
 import network.clasher.events.ClasherEventsPlugin;
 import network.clasher.events.model.Arena;
 import network.clasher.events.storage.YamlAtomicStorage;
@@ -19,7 +10,6 @@ import org.bukkit.GameRules;
 import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.World;
-import org.bukkit.WorldCreator;
 import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.ConfigurationSection;
 import org.bukkit.configuration.file.YamlConfiguration;
@@ -40,7 +30,7 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Manages shared-world void arena creation, spawn editing, zero-dependency Sponge v2
+ * Manages shared event world creation, spawn editing, zero-dependency Sponge v2
  * tick-batched schematic pasting & auto-pasting, entity cleanup, and optional WorldGuard protection.
  */
 public final class ArenaManager {
@@ -57,6 +47,8 @@ public final class ArenaManager {
     public static final int TOURNAMENT_LOBBY_ORIGIN_Z = 0;
 
     private final JavaPlugin plugin;
+    private final EventWorldSettings worldSettings;
+    private World configuredWorld;
     private final Map<String, Arena> arenas = new LinkedHashMap<>();
     private final Set<String> buildAllowedArenas = new java.util.HashSet<>();
     private final File pastedMarkerFile;
@@ -64,6 +56,7 @@ public final class ArenaManager {
 
     public ArenaManager(JavaPlugin plugin) {
         this.plugin = plugin;
+        this.worldSettings = EventWorldSettings.read(plugin.getConfig());
         this.pastedMarkerFile = new File(plugin.getDataFolder(), "pasted-arenas.yml");
     }
 
@@ -136,24 +129,37 @@ public final class ArenaManager {
     }
 
     public String sharedWorldName() {
-        return plugin.getConfig().getString("shared-world", "clasher_events");
+        return worldSettings.name();
     }
 
-    private boolean worldRulesConfigured;
+    public boolean allowsLocationIn(String worldName) {
+        return worldSettings.allowsLocationIn(worldName);
+    }
+
+    public boolean usesFlatWorld() {
+        return worldSettings.generation() == EventWorldSettings.Generation.FLAT;
+    }
+
+    public String worldStatus() {
+        World world = Bukkit.getWorld(sharedWorldName());
+        String actual;
+        if (world == null) actual = "unloaded";
+        else if (world.getGenerator() instanceof VoidChunkGenerator) actual = "void";
+        else if (world.getGenerator() != null) actual = "custom (" + world.getGenerator().getClass().getName() + ")";
+        else actual = world.getWorldType().name().toLowerCase(Locale.ROOT);
+        return sharedWorldName() + " (configured " + worldSettings.generation().name().toLowerCase(Locale.ROOT)
+                + ", actual " + actual + ")";
+    }
 
     public World getOrCreateSharedWorld(CommandSender sender) {
         String name = sharedWorldName();
         World world = Bukkit.getWorld(name);
         if (world == null) {
-            WorldCreator creator = new WorldCreator(name);
-            if (plugin.getConfig().getBoolean("use-void-world", true)) {
-                creator.generator(new VoidChunkGenerator());
-            }
-            world = creator.createWorld();
+            world = worldSettings.worldCreator().createWorld();
         }
-        if (world != null && !worldRulesConfigured) {
-            worldRulesConfigured = true;
+        if (world != null && world != configuredWorld) {
             configureArenaWorldRules(world);
+            configuredWorld = world;
         }
         if (world == null && sender != null) {
             sender.sendMessage(FormatUtil.mm("<red>Could not load or create shared world '" + FormatUtil.escape(name) + "'.</red>"));
@@ -189,8 +195,9 @@ public final class ArenaManager {
                 World targetWorld = defaultWorld;
                 Object wObj = row.get("world");
                 if (wObj instanceof String wName && !wName.isBlank() && !wName.equalsIgnoreCase(defaultWorld.getName())) {
-                    World custom = Bukkit.getWorld(wName);
-                    if (custom != null) targetWorld = custom;
+                    if (!allowsLocationIn(wName)) continue;
+                    targetWorld = Bukkit.getWorld(wName);
+                    if (targetWorld == null) continue;
                 }
                 float yaw = row.get("yaw") instanceof Number nyaw ? nyaw.floatValue() : 0.0f;
                 float pitch = row.get("pitch") instanceof Number npitch ? npitch.floatValue() : 0.0f;
@@ -218,7 +225,8 @@ public final class ArenaManager {
             return;
         }
         String sharedWorld = sharedWorldName();
-        if (!phaseKey.equals("waiting") && !player.getWorld().getName().equalsIgnoreCase(sharedWorld)) {
+        String currentWorld = player.getWorld().getName();
+        if (!allowsLocationIn(currentWorld) || (!phaseKey.equals("waiting") && !currentWorld.equalsIgnoreCase(sharedWorld))) {
             player.sendMessage(FormatUtil.mm("<red>Stand inside the shared arena world '" + FormatUtil.escape(sharedWorld) + "' before setting this spawn.</red>"));
             return;
         }
@@ -282,7 +290,7 @@ public final class ArenaManager {
         if (world == null) return;
 
         boolean autoPaste = plugin.getConfig().getBoolean("arenas.auto-paste-on-first-use", true);
-        if (!autoPaste || isArenaFloorPresent(world, arena)) {
+        if (!autoPaste || isStructureLocked(arena.id()) || isArenaFloorPresent(world, arena)) {
             ensureWorldGuardRegion(world, arena);
             if (onReady != null) onReady.run();
             return;
@@ -298,14 +306,10 @@ public final class ArenaManager {
     }
 
     private boolean isArenaFloorPresent(World world, Arena arena) {
-        if (pastedMarkers != null && pastedMarkers.getBoolean("pasted." + arena.id().toLowerCase(Locale.ROOT), false)) {
-            Location first = firstSpawn(arena, "wave1");
-            if (first == null) return true;
-            Material below = world.getBlockAt(first.getBlockX(), first.getBlockY() - 1, first.getBlockZ()).getType();
-            return !below.isAir();
-        }
         Location first = firstSpawn(arena, "wave1");
-        if (first == null) return false;
+        if (first == null) {
+            return pastedMarkers != null && pastedMarkers.getBoolean("pasted." + arena.id().toLowerCase(Locale.ROOT), false);
+        }
         Material below = world.getBlockAt(first.getBlockX(), first.getBlockY() - 1, first.getBlockZ()).getType();
         return !below.isAir();
     }
@@ -491,7 +495,7 @@ public final class ArenaManager {
 
     public void ensureLobbyReady(Runnable onReady) {
         World world = getOrCreateSharedWorld(null);
-        if (world == null) { if (onReady != null) onReady.run(); return; }
+        if (world == null || isStructureLocked("lobby")) { if (onReady != null) onReady.run(); return; }
         Material floor = world.getBlockAt(LOBBY_ORIGIN_X, LOBBY_ORIGIN_Y + 1, LOBBY_ORIGIN_Z).getType();
         if (!floor.isAir()) {
             if (onReady != null) onReady.run();
@@ -502,7 +506,7 @@ public final class ArenaManager {
 
     public void ensureWinnerPodiumReady(Runnable onReady) {
         World world = getOrCreateSharedWorld(null);
-        if (world == null) { if (onReady != null) onReady.run(); return; }
+        if (world == null || isStructureLocked("winner-podium")) { if (onReady != null) onReady.run(); return; }
         Material floor = world.getBlockAt(WINNER_ORIGIN_X, WINNER_ORIGIN_Y + 4, WINNER_ORIGIN_Z - 6).getType();
         if (!floor.isAir()) {
             if (onReady != null) onReady.run();
@@ -513,7 +517,7 @@ public final class ArenaManager {
 
     public void ensureTournamentLobbyReady(Runnable onReady) {
         World world = getOrCreateSharedWorld(null);
-        if (world == null) { if (onReady != null) onReady.run(); return; }
+        if (world == null || isStructureLocked("tournament-lobby")) { if (onReady != null) onReady.run(); return; }
         Material floor = world.getBlockAt(TOURNAMENT_LOBBY_ORIGIN_X, TOURNAMENT_LOBBY_ORIGIN_Y + 1, TOURNAMENT_LOBBY_ORIGIN_Z).getType();
         if (!floor.isAir()) {
             if (onReady != null) onReady.run();
@@ -524,7 +528,7 @@ public final class ArenaManager {
     }
 
     /**
-     * One-command full turnkey setup (/ce setup [refresh]): creates void world, optionally refreshes
+     * One-command full turnkey setup (/ce setup [refresh]): creates the shared event world, optionally refreshes
      * bundled v2.5 architectural schematics + arenas.yml, pastes Grand Event Spawn Lobby,
      * Champions Winner Podium, Grand Esports Tournament Hall, and all 16 arenas (8 grand + 8 dedicated 1v1 duel arenas),
      * configures locations, and teleports admin to Lobby!
@@ -644,6 +648,16 @@ public final class ArenaManager {
         plugin.getConfig().set(path + ".pitch", pitch);
     }
 
+    public Location sharedHubLocation(World world, String key) {
+        return switch (key) {
+            case "lobby", "spectator" -> resolveStructureLocation(world, key, LOBBY_ORIGIN_X + 0.5, LOBBY_ORIGIN_Y + 2.0, LOBBY_ORIGIN_Z + 0.5, 180.0f);
+            case "winner" -> resolveStructureLocation(world, key, WINNER_ORIGIN_X + 0.5, WINNER_ORIGIN_Y + 5.0, WINNER_ORIGIN_Z - 5.5, 0.0f);
+            case "winner-crowd" -> resolveStructureLocation(world, key, WINNER_ORIGIN_X + 0.5, WINNER_ORIGIN_Y + 2.0, WINNER_ORIGIN_Z + 9.5, 180.0f);
+            case "tournament-lobby" -> resolveStructureLocation(world, key, TOURNAMENT_LOBBY_ORIGIN_X + 0.5, TOURNAMENT_LOBBY_ORIGIN_Y + 2.0, TOURNAMENT_LOBBY_ORIGIN_Z + 0.5, 180.0f);
+            default -> throw new IllegalArgumentException("Unknown event hub: " + key);
+        };
+    }
+
     private Location resolveStructureLocation(World sharedWorld, String configKey, double defX, double defY, double defZ, float defYaw) {
         String path = "locations." + configKey;
         String wName = plugin.getConfig().getString(path + ".world", "");
@@ -674,7 +688,7 @@ public final class ArenaManager {
 
         if (key.equals("lobby") || key.equals("spawn")) {
             ensureLobbyReady(() -> {
-                Location loc = resolveStructureLocation(world, "lobby", LOBBY_ORIGIN_X + 0.5, LOBBY_ORIGIN_Y + 2.0, LOBBY_ORIGIN_Z + 0.5, 180.0f);
+                Location loc = sharedHubLocation(world, "lobby");
                 admin.teleport(loc);
                 admin.sendMessage(FormatUtil.mm("<green>Teleported to <gold>Grand Event Spawn Lobby</gold>!</green>"));
             });
@@ -682,7 +696,7 @@ public final class ArenaManager {
         }
         if (key.equals("winner") || key.equals("podium")) {
             ensureWinnerPodiumReady(() -> {
-                Location loc = resolveStructureLocation(world, "winner", WINNER_ORIGIN_X + 0.5, WINNER_ORIGIN_Y + 5.0, WINNER_ORIGIN_Z - 5.5, 0.0f);
+                Location loc = sharedHubLocation(world, "winner");
                 admin.teleport(loc);
                 admin.sendMessage(FormatUtil.mm("<green>Teleported to <gold>Champions Winner Podium</gold>!</green>"));
             });
@@ -690,7 +704,7 @@ public final class ArenaManager {
         }
         if (key.equals("crowd") || key.equals("winner-crowd")) {
             ensureWinnerPodiumReady(() -> {
-                Location loc = resolveStructureLocation(world, "winner-crowd", WINNER_ORIGIN_X + 0.5, WINNER_ORIGIN_Y + 2.0, WINNER_ORIGIN_Z + 9.5, 180.0f);
+                Location loc = sharedHubLocation(world, "winner-crowd");
                 admin.teleport(loc);
                 admin.sendMessage(FormatUtil.mm("<green>Teleported to <gold>Winner Hall Crowd Area</gold>!</green>"));
             });
@@ -698,7 +712,7 @@ public final class ArenaManager {
         }
         if (key.equals("tournament-lobby") || key.equals("tourney-lobby") || key.equals("tlobby") || key.equals("tournament")) {
             ensureTournamentLobbyReady(() -> {
-                Location loc = resolveStructureLocation(world, "tournament-lobby", TOURNAMENT_LOBBY_ORIGIN_X + 0.5, TOURNAMENT_LOBBY_ORIGIN_Y + 2.0, TOURNAMENT_LOBBY_ORIGIN_Z + 0.5, 180.0f);
+                Location loc = sharedHubLocation(world, "tournament-lobby");
                 admin.teleport(loc);
                 admin.sendMessage(FormatUtil.mm("<green>Teleported to <gold>Grand Esports Tournament Hall</gold>!</green>"));
             });
@@ -783,39 +797,9 @@ public final class ArenaManager {
         World world = Bukkit.getWorld(sharedWorldName());
         if (arena == null || world == null) return;
         try {
-            RegionManager manager = WorldGuard.getInstance().getPlatform().getRegionContainer()
-                    .get(BukkitAdapter.adapt(world));
-            if (manager == null) return;
-            ProtectedRegion region = manager.getRegion(arena.worldGuardRegionId());
-            if (region == null) {
-                ensureWorldGuardRegion(world, arena);
-                region = manager.getRegion(arena.worldGuardRegionId());
-            }
-            if (region != null) {
-                applyWorldGuardBuildFlags(region, allowed);
-            }
+            WorldGuardRegions.setBuildAllowed(world, arena, allowed);
         } catch (Throwable ex) {
             plugin.getLogger().warning("Could not update WorldGuard build flag: " + ex.getMessage());
-        }
-    }
-
-    private void applyWorldGuardBuildFlags(ProtectedRegion region, boolean allowed) {
-        StateFlag.State state = allowed ? StateFlag.State.ALLOW : StateFlag.State.DENY;
-        // Clear any legacy MEMBERS group restriction: Clasher Events' own listeners strictly gate
-        // non-fighters & out-of-bounds edits, so WorldGuard must allow active fighters & crystals cleanly!
-        region.setFlag(Flags.BUILD, state);
-        region.setFlag(Flags.BUILD.getRegionGroupFlag(), null);
-        region.setFlag(Flags.BLOCK_PLACE, state);
-        region.setFlag(Flags.BLOCK_BREAK, state);
-        region.setFlag(Flags.TNT, state);
-        region.setFlag(Flags.OTHER_EXPLOSION, state);
-        // Always allow combat interactions (shields, potions, pearls, anchors, crystals, gapples) inside arenas
-        region.setFlag(Flags.INTERACT, StateFlag.State.ALLOW);
-        region.setFlag(Flags.USE, StateFlag.State.ALLOW);
-        region.setFlag(Flags.ITEM_DROP, StateFlag.State.ALLOW);
-        region.setFlag(Flags.ITEM_PICKUP, StateFlag.State.ALLOW);
-        if (!allowed) {
-            region.getMembers().clear();
         }
     }
 
@@ -825,11 +809,7 @@ public final class ArenaManager {
         World world = Bukkit.getWorld(sharedWorldName());
         if (arena == null || world == null) return;
         try {
-            RegionManager manager = WorldGuard.getInstance().getPlatform().getRegionContainer()
-                    .get(BukkitAdapter.adapt(world));
-            if (manager == null) return;
-            ProtectedRegion region = manager.getRegion(arena.worldGuardRegionId());
-            if (region != null) region.getMembers().addPlayer(playerId);
+            WorldGuardRegions.addBuilder(world, arena, playerId);
         } catch (Throwable ex) {
             plugin.getLogger().warning("Could not add arena member to WorldGuard region: " + ex.getMessage());
         }
@@ -842,22 +822,7 @@ public final class ArenaManager {
     private void ensureWorldGuardRegion(World world, Arena arena) {
         if (!hasWorldGuard() || !arena.hasBounds()) return;
         try {
-            RegionContainer container = WorldGuard.getInstance().getPlatform().getRegionContainer();
-            RegionManager manager = container.get(BukkitAdapter.adapt(world));
-            if (manager == null) return;
-            String regionId = arena.worldGuardRegionId();
-            manager.removeRegion(regionId);
-            ProtectedCuboidRegion region = new ProtectedCuboidRegion(
-                    regionId,
-                    BlockVector3.at(arena.minX(), arena.minY(), arena.minZ()),
-                    BlockVector3.at(arena.maxX(), arena.maxY(), arena.maxZ())
-            );
-            region.setPriority(50);
-            region.setFlag(Flags.PVP, StateFlag.State.ALLOW);
-            region.setFlag(Flags.CHEST_ACCESS, StateFlag.State.DENY);
-            boolean allowBuild = buildAllowedArenas.contains(arena.id().toLowerCase(Locale.ROOT));
-            applyWorldGuardBuildFlags(region, allowBuild);
-            manager.addRegion(region);
+            WorldGuardRegions.configure(world, arena, buildAllowedArenas.contains(arena.id().toLowerCase(Locale.ROOT)));
         } catch (Throwable ex) {
             plugin.getLogger().warning("Could not configure WorldGuard region for " + arena.id() + ": " + ex.getMessage());
         }
