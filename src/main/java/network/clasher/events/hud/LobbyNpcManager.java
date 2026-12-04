@@ -210,13 +210,16 @@ public final class LobbyNpcManager implements Listener {
     }
 
     private String buildJoinEventLabel() {
+        String modeLabel = events.eventMode() == network.clasher.events.model.EventMode.TOURNAMENT
+                ? events.squads().formatLabel() + " Tourney"
+                : events.eventMode().displayName();
         return switch (entryAction()) {
-            case JOIN -> "<gold><bold>JOIN EVENT</bold></gold>\n<white>" + FormatUtil.escape(events.eventMode().displayName())
-                    + " • " + FormatUtil.formatDuration(events.countdownRemaining()) + "</white>\n<green>Right-click or /event join</green>";
-            case SPECTATE -> "<gold><bold>SPECTATE EVENT</bold></gold>\n<white>" + FormatUtil.escape(events.eventMode().displayName())
-                    + " • LIVE</white>\n<aqua>Right-click or /event spectate</aqua>";
-            case VOTE -> "<gold><bold>VOTE FOR THE NEXT EVENT</bold></gold>\n<aqua>Right-click to vote</aqua>";
-            case IDLE -> "<gold><bold>JOIN EVENT</bold></gold>\n<gray>Registration closed</gray>\n<yellow>/event join when open</yellow>";
+            case JOIN -> "<gold><bold>⚔ JOIN EVENT</bold></gold>\n<white>" + FormatUtil.escape(modeLabel)
+                    + " • " + FormatUtil.formatDuration(events.countdownRemaining()) + "</white>\n<green>▶ Click or /event join</green>";
+            case SPECTATE -> "<gold><bold>👁 SPECTATE EVENT</bold></gold>\n<white>" + FormatUtil.escape(modeLabel)
+                    + " • LIVE</white>\n<aqua>▶ Click or /event spectate</aqua>";
+            case VOTE -> "<gold><bold>🗳 VOTE NEXT EVENT</bold></gold>\n<aqua>▶ Click to open Vote GUI</aqua>";
+            case IDLE -> "<gold><bold>✦ CLASHER EVENTS ✦</bold></gold>\n<gray>Player Hub & Modes</gray>\n<green>▶ Click to open Menu</green>";
         };
     }
 
@@ -515,7 +518,7 @@ public final class LobbyNpcManager implements Listener {
                     case JOIN -> events.joinEvent(player);
                     case SPECTATE -> events.spectateEvent(player);
                     case VOTE -> gui.openModeVoteGui(player);
-                    case IDLE -> player.sendMessage(FormatUtil.mm("<yellow>Registration is closed. Come back here or use /event join when the next event opens.</yellow>"));
+                    case IDLE -> gui.openPlayerHub(player);
                 }
             }
             case "duel_queue" -> gui.openDuelQueueGui(player);

@@ -57,6 +57,14 @@ public final class ClasherEventsExpansion extends PlaceholderExpansion {
             case "alive" -> { return String.valueOf(events.alive().size()); }
             case "participants" -> { return String.valueOf(events.participants().size()); }
             case "countdown" -> { return String.valueOf(events.countdownRemaining()); }
+            case "border" -> { int b = (int) Math.round(events.currentBorderSize()); return b > 0 ? b + "x" + b : "None"; }
+            case "tourney_format" -> { return events.squads().formatLabel(); }
+            case "tourney_style" -> { return events.squads().style().name(); }
+            case "alive_squads" -> { return String.valueOf(events.squads().aliveTeamCount()); }
+            case "next_match" -> {
+                var next = events.squads().peekNextMatchup();
+                return next != null ? next.teamA().name() + " vs " + next.teamB().name() : "None";
+            }
             case "last_winner" -> { return data.lastPodium().first(); }
             case "parkour_record" -> { return data.parkourServerRecordFormatted(); }
             default -> {}

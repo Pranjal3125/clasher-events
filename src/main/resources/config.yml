@@ -1,8 +1,8 @@
 # ==============================================================================
-# Clasher Events v2.7.3 Configuration
+# Clasher Events v2.8.0 Configuration
 # ==============================================================================
 # Zero-dependency plug-and-play PvP tournament & events engine.
-# WorldEdit, WorldGuard, Hologram plugins, and PlaceholderAPI are 100% optional!
+# WorldEdit, WorldGuard, PlaceholderAPI, and EssentialsX are 100% optional!
 # Reload live with /ce reload.
 # ==============================================================================
 
@@ -112,14 +112,33 @@ casual-duels:
   enabled: true
   request-expire-seconds: 60
 
-# Esports Team Tournaments (1v1 / 2v2 / 3v3 / 4v4) with dedicated Grand Tournament Hall,
-# timed teammate invites, auto-fill for solo players, optional Best-of-3 Grand Finals & Parallel Early Rounds!
+# Esports Tournaments:
+# - Bracket style: 1v1 / 2v2 / 3v3 / 4v4 single-elimination with Bo3 Grand Finals & Parallel Early Rounds
+# - FFA style: Solo / Duo / Trio / Squad Battle Royale (all squads fight in one arena; last standing squad wins!)
 tournament:
+  default-style: bracket
   default-team-size: 2
   auto-fill-solos: true
   bo3-finals: true
   parallel-rounds: false
   invite-expire-seconds: 60
+
+# Full EssentialsX / EssentialsSpawn compatibility (auto-detected via softdepend).
+essentials-compat:
+  enabled: true
+  # Strips /god, /vanish, /fly, and custom /speed when entering events/duels/warmup FFA, then restores cleanly.
+  disable-god-in-combat: true
+  disable-vanish-in-combat: true
+  reset-speed-in-combat: true
+  restore-after-event: true
+  # Clears Essentials /back if it points inside the events world so players cannot /back into active arenas.
+  prevent-back-into-events-world: true
+  # Blocks non-admin /tpa, /warp, /home, /back teleports into the events world during matches.
+  block-command-tp-into-events-world: true
+  # Set true if you want EssentialsSpawn to handle server-join spawns instead of Clasher Events lobby teleport.
+  respect-essentials-spawn-on-join: false
+  # Preserves EssentialsX/TAB header & scoreboard for players outside events & the events world.
+  preserve-tab-outside-events: true
 
 # Anti-Stall Sudden Death & Damage Tie-Breaker for 1v1 Duels, Party Duels, & Tournament Matches!
 sudden-death:

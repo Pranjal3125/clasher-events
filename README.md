@@ -1,20 +1,31 @@
 <div align="center">
 
-# Clasher Events `v2.7.6`
+# Clasher Events `v2.8.0`
 
 ### Zero-Dependency Pro Competitive PvP Tournament & Events Engine for Paper 26.2+
 
-A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — featuring **Dual 24/7 Warmup FFA Pits** (Sword FFA + **Deep-Ground Crystal Terrain FFA with 15-block diggable earth down to Bedrock & automatic zero-suffocation periodic terrain reset**), an **Executive 54-Slot Black & Gold Admin Control Panel (`/ce gui`)**, **Multi-Slot 1v1 Auto-Queue & Casual 2v2/3v3 Party Duels**, **Post-Duel Inventory & Combat Analytics Viewer**, **4 Live Clickable Lobby NPCs** (zero external plugin!), **Pro Spectator Hotbar + Host Auto-Cam**, **Event Modifiers / Mutators GUI**, **Anti-Stall Sudden Death & Damage Tie-Breaker**, **Esports Team Tournaments (`1v1 / 2v2 / 3v3 / 4v4`)** with Parallel Early Rounds, Discord Live Bracket Webhooks, Best-of-3 Grand Finals & a dedicated **Grand Esports Tournament Hall**, **8 Dedicated 1v1 Duel Arenas**, **Flagship Imperial Sky Citadel Main Lobby (`116×58×116`)**, **Interactive Voting GUIs**, **Dynamic OP Admin Panel Wand**, **authentic MCTiers / Stray.gg / PvP Legacy synced kits**, **REAL WorldBorder damage + dynamic shrinking**, **native Paper 3D `TextDisplay` Holograms**, **pure-Java Sponge `.schem` auto-pasting**, and **tick-batched rollback**.
+A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — featuring **Modular Admin Control Hub with 8 Dedicated Sub-GUIs (`/ce`)**, **FFA Squads Tournaments (`Solo / Duo / Trio / Squad` Battle Royale)** alongside **Bracket Tournaments (`1v1 / 2v2 / 3v3 / 4v4`) with Live "Up Next" Matchup Queue**, **Refined Player Event Hub (`/event`), Party GUI & Match History GUI**, **Full EssentialsX / EssentialsSpawn Compatibility**, **Esports Gradient Scoreboards, Tablist & Warmup FFA HUD**, **Dual 24/7 Warmup FFA Pits**, **Multi-Slot 1v1 Auto-Queue & Casual Party Duels**, **Real Synced Shrinking WorldBorders**, **native Paper 3D Holograms & Clickable Lobby NPCs**, **pure-Java Sponge `.schem` auto-pasting**, and **tick-batched rollback**.
 
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
 ![Paper](https://img.shields.io/badge/Paper-26.2%2B-38bdf8)
 ![Dependencies](https://img.shields.io/badge/Required%20Deps-Zero-10b981)
 ![Tests](https://img.shields.io/badge/JUnit%205-tests-brightgreen)
-![Release](https://img.shields.io/badge/Version-2.7.6-a855f7)
+![Release](https://img.shields.io/badge/Version-2.8.0-a855f7)
 
 [Source](https://github.com/Pranjal3125/clasher-events) · [Releases](https://github.com/Pranjal3125/clasher-events/releases) · [Issues](https://github.com/Pranjal3125/clasher-events/issues)
 
 </div>
+
+## What's New in v2.8.0
+
+- **FFA Squads Tournaments (`Solo / Duo / Trio / Squad`)**: Launch Battle Royale Squads Tournaments via the dedicated **FFA Tournament Admin Sub-GUI** (`/ce ffatourney` or `/ce create ffa-tournament <kit> <solo|duo|trio|squad>`). Squadmates spawn clustered together with friendly-fire OFF, green `[ALLY]` nametags, dynamic shrinking combat borders, squad-wipe broadcasts, and 1st/2nd/3rd Royal Podium celebrations.
+- **"Up Next" Upcoming Fights Queue (1v1 / 2v2 / 3v3 / 4v4 Bracket Tournaments)**: Players and spectators always see whose fight is next across **4 places**: the **Live Scoreboard** (`Next:` + `⚡ YOU'RE UP NEXT!`), **BossBar**, **Chat Broadcast + Personal Alert Sound**, **3D Tournament Hall Hologram**, and the upgraded **Live Bracket & Upcoming Fights GUI (`/event bracket`)**.
+- **Modular Admin Control Center (`/ce` / `/ce gui`)**: Reorganized into a clean **Admin Hub** with **8 dedicated Sub-GUIs**: FFA Events, Duels & Team Wars, Bracket Tournament, FFA Tournament, Live Match Controls, Event Modifiers, Arenas & Setup, and Server & Essentials Settings.
+- **Refined Player GUI Suite (`/event`)**: Added a unified **Player Event Hub** (`/event`), interactive **Party Manager GUI** (`/event party`), and **Match History GUI** (`/event history`), plus refined Duel Queue, Warmup FFA Selector, Squad Manager, Kit Editor, Voting GUIs, and Multi-Tab Leaderboards.
+- **Upgraded Esports Scoreboard & Tablist**: Gradient-branded, flicker-free Sidebars & Tablists for Events, Bracket/FFA Tournaments, Casual Duels, and **Warmup FFA Pits**, with color-coded pings, live border sizes, and `[ALLY]` / `[S#]` multi-squad nametags.
+- **Full EssentialsX / EssentialsSpawn Compatibility**: Zero-hard-dependency reflection hook (`EssentialsHook`) that cleanly strips & restores `/god`, `/vanish`, `/fly`, and custom `/speed` in combat, blocks `/back` and `/tpa`/`/warp`/`/home` into active arenas, enforces Essentials command/container guards across Events, Duels, and Warmup FFA, respects EssentialsSpawn join/respawn, and preserves external Tablist/Scoreboards outside events.
+
+---
 
 ## Flat event world in v2.7.6
 

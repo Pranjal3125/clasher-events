@@ -2,6 +2,8 @@ package network.clasher.events.match;
 
 import network.clasher.events.arena.ArenaBlockTracker;
 import network.clasher.events.arena.ArenaManager;
+import network.clasher.events.gui.EventMenuHolder;
+import network.clasher.events.hook.EssentialsHook;
 import network.clasher.events.hud.EventHudManager;
 import network.clasher.events.kit.KitManager;
 import network.clasher.events.model.Arena;
@@ -17,7 +19,6 @@ import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -31,8 +32,11 @@ import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.EntityRegainHealthEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.player.PlayerRespawnEvent;
@@ -147,6 +151,7 @@ public final class CasualDuelManager implements Listener {
     private final JavaPlugin plugin;
     private final CombatBorders borders;
     private CombatAttribution combatAttribution = new CombatAttribution();
+    private EssentialsHook essentials;
     private final ArenaManager arenas;
     private final KitManager kits;
     private final DataStore data;
@@ -155,6 +160,11 @@ public final class CasualDuelManager implements Listener {
     private final PartyManager parties = new PartyManager();
     private final DuelSnapshotStore snapshotStore = new DuelSnapshotStore();
     private WarmupFfaManager warmupFfa;
+
+    private static final Set<InventoryType> BLOCKED_CONTAINERS = EnumSet.of(
+            InventoryType.ENDER_CHEST, InventoryType.SHULKER_BOX, InventoryType.CHEST,
+            InventoryType.BARREL, InventoryType.HOPPER, InventoryType.DISPENSER, InventoryType.DROPPER
+    );
 
     private final Map<UUID, DuelRequest> pendingByTarget = new HashMap<>();
     private final Map<String, ActiveDuel> activeByArena = new HashMap<>();
@@ -190,6 +200,10 @@ public final class CasualDuelManager implements Listener {
         if (combatAttribution != null) {
             this.combatAttribution = combatAttribution;
         }
+    }
+
+    public void setEssentialsHook(EssentialsHook essentials) {
+        this.essentials = essentials;
     }
 
     public PartyManager parties() { return parties; }
@@ -848,6 +862,7 @@ public final class CasualDuelManager implements Listener {
         data.persistSnapshot(p.getUniqueId(), snap);
 
         p.setGameMode(GameMode.SURVIVAL);
+        if (essentials != null) essentials.prepareForCombat(p);
         AttributeInstance attr = p.getAttribute(Attribute.MAX_HEALTH);
         p.setHealth(attr != null ? attr.getValue() : 20.0);
         p.setFoodLevel(20);
@@ -951,10 +966,13 @@ public final class CasualDuelManager implements Listener {
                         int aliveEnemy = duel.sideOf(id) == 1 ? duel.aliveB.size() : duel.aliveA.size();
                         oppLabel = (duel.sideOf(id) == 1 ? "Blue" : "Red") + " (" + aliveEnemy + "/" + enemySet.size() + ")";
                     }
+                    int liveBorder = duel.border != null ? (int) Math.round(duel.border.size()) : 0;
                     hud.updateDuelSidebar(
                             p, matchTitle, kitLabel, oppLabel, oppPing, elapsedSec,
                             duel.suddenDeathActive, sdRemain,
-                            duel.partyMatch ? duel.sideTeams : Map.of()
+                            duel.partyMatch ? duel.sideTeams : Map.of(),
+                            liveBorder,
+                            data.stats(id)
                     );
                 }
             }
@@ -1079,6 +1097,7 @@ public final class CasualDuelManager implements Listener {
                 Location ret = plugin.getConfig().getBoolean("dedicated-server-mode", true) ? events.lobbyLocation() : null;
                 snap.restore(p, ret);
                 data.removePersistedSnapshot(p.getUniqueId());
+                if (essentials != null) essentials.restoreAfterCombat(p, ret, arenas.sharedWorldName());
             }
         }
     }
@@ -1377,7 +1396,32 @@ public final class CasualDuelManager implements Listener {
         checkSideWin(duel);
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDuelCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        Player player = event.getPlayer();
+        if (!activeByPlayer.containsKey(player.getUniqueId())) return;
+        if (player.hasPermission("clasherevents.admin")) return;
+        if (!plugin.getConfig().getBoolean("security.block-disallowed-commands", true)) return;
+        List<String> allowed = plugin.getConfig().getStringList("security.allowed-commands-during-event");
+        if (!CommandGuard.isCommandAllowed(event.getMessage(), allowed)) {
+            event.setCancelled(true);
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>That command is disabled during a duel! Use <yellow>/event leave</yellow> to forfeit.</red>"));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDuelContainerOpen(InventoryOpenEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) return;
+        if (!activeByPlayer.containsKey(player.getUniqueId()) || player.hasPermission("clasherevents.admin")) return;
+        if (event.getInventory().getHolder() instanceof EventMenuHolder) return;
+        if (!plugin.getConfig().getBoolean("security.block-containers-during-event", true)) return;
+        if (BLOCKED_CONTAINERS.contains(event.getInventory().getType())) {
+            event.setCancelled(true);
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>Containers and Ender Chests are locked during duels.</red>"));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onDuelRespawn(PlayerRespawnEvent event) {
         Player p = event.getPlayer();
         UUID id = p.getUniqueId();
@@ -1417,6 +1461,7 @@ public final class CasualDuelManager implements Listener {
     @EventHandler
     public void onDuelQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
+        if (essentials != null) essentials.clearTracking(id);
         pendingByTarget.remove(id);
         leaveQueueSilent(id);
         parties.handleDisconnect(id);

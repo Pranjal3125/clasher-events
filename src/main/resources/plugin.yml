@@ -2,20 +2,20 @@ name: ClasherEvents
 version: '${project.version}'
 main: network.clasher.events.ClasherEventsPlugin
 api-version: '26.2'
-softdepend: [WorldEdit, WorldGuard, PlaceholderAPI]
+softdepend: [WorldEdit, WorldGuard, PlaceholderAPI, Essentials, EssentialsSpawn, EssentialsChat]
 authors: [Clasher Network]
 website: https://github.com/Pranjal3125/clasher-events
 description: Modular PvP tournament and events engine for Clasher Network.
 
 commands:
   ce:
-    description: Clasher Events administration, mode voting, and arena management
-    usage: /ce help
+    description: Clasher Events administration, mode voting, tournaments, and arena management
+    usage: /ce [gui|help]
     aliases: [clasherevents]
     permission: clasherevents.admin
   event:
-    description: Join, spectate, vote, cheer, and view stats/leaderboards for Clasher Events
-    usage: /event <join|leave|modevote|vote|cheer|team|points|stats|top|history|spectate>
+    description: Open the Clasher Events player hub, join/spectate events, duels, warmup FFA, squads & stats
+    usage: /event [menu|join|leave|queue|ffa|party|squad|bracket|duel|kiteditor|vote|stats|top|history|spectate|help]
   latejoin:
     description: Admin force-join an online player into an active event
     usage: /latejoin <playername>

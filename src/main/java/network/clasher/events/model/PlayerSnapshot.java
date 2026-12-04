@@ -37,6 +37,8 @@ public final class PlayerSnapshot {
     private final float exp;
     private final float saturation;
     private final int fireTicks;
+    private final float walkSpeed;
+    private final float flySpeed;
     private final Location location;
     private final Collection<PotionEffect> effects;
 
@@ -69,6 +71,8 @@ public final class PlayerSnapshot {
         this.exp = player.getExp();
         this.saturation = player.getSaturation();
         this.fireTicks = player.getFireTicks();
+        this.walkSpeed = player.getWalkSpeed();
+        this.flySpeed = player.getFlySpeed();
         this.location = player.getLocation().clone();
         this.effects = new ArrayList<>(player.getActivePotionEffects());
     }
@@ -85,6 +89,8 @@ public final class PlayerSnapshot {
             float exp,
             float saturation,
             int fireTicks,
+            float walkSpeed,
+            float flySpeed,
             Location location,
             Collection<PotionEffect> effects
     ) {
@@ -99,6 +105,8 @@ public final class PlayerSnapshot {
         this.exp = exp;
         this.saturation = saturation;
         this.fireTicks = fireTicks;
+        this.walkSpeed = walkSpeed;
+        this.flySpeed = flySpeed;
         this.location = location;
         this.effects = new ArrayList<>(effects);
     }
@@ -115,6 +123,8 @@ public final class PlayerSnapshot {
         section.set("exp", exp);
         section.set("saturation", saturation);
         section.set("fire", fireTicks);
+        section.set("walk-speed", walkSpeed);
+        section.set("fly-speed", flySpeed);
         section.set("world", location.getWorld() == null ? "" : location.getWorld().getName());
         section.set("x", location.getX());
         section.set("y", location.getY());
@@ -185,6 +195,8 @@ public final class PlayerSnapshot {
                 (float) section.getDouble("exp", 0.0),
                 (float) section.getDouble("saturation", 5.0),
                 section.getInt("fire", 0),
+                (float) section.getDouble("walk-speed", 0.2),
+                (float) section.getDouble("fly-speed", 0.1),
                 location,
                 effects
         );
@@ -216,6 +228,10 @@ public final class PlayerSnapshot {
         player.setFlying(abilities.allowFlight() && abilities.flying());
         player.setInvulnerable(abilities.invulnerable());
         player.setCollidable(abilities.collidable());
+        try {
+            player.setWalkSpeed(Math.clamp(walkSpeed, -1.0f, 1.0f));
+            player.setFlySpeed(Math.clamp(flySpeed, -1.0f, 1.0f));
+        } catch (IllegalArgumentException ignored) {}
     }
 
     private static ItemStack[] readItems(List<?> values, int size) {

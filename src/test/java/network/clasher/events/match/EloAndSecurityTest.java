@@ -58,6 +58,17 @@ final class EloAndSecurityTest {
         assertFalse(CommandGuard.isCommandAllowed("/home base", allowed));
         assertFalse(CommandGuard.isCommandAllowed("/minecraft:tp Steve", allowed));
         assertFalse(CommandGuard.isCommandAllowed("/spawn", allowed));
+        // Blocks EssentialsX combat/teleport escape commands & namespaced variants!
+        assertFalse(CommandGuard.isCommandAllowed("/god", allowed));
+        assertFalse(CommandGuard.isCommandAllowed("/essentials:god", allowed));
+        assertFalse(CommandGuard.isCommandAllowed("/heal", allowed));
+        assertFalse(CommandGuard.isCommandAllowed("/essentials:heal", allowed));
+        assertFalse(CommandGuard.isCommandAllowed("/feed", allowed));
+        assertFalse(CommandGuard.isCommandAllowed("/fly", allowed));
+        assertFalse(CommandGuard.isCommandAllowed("/essentials:back", allowed));
+        assertFalse(CommandGuard.isCommandAllowed("/tpa Alex", allowed));
+        assertFalse(CommandGuard.isCommandAllowed("/essentials:vanish", allowed));
+        assertFalse(CommandGuard.isCommandAllowed("/speed 5", allowed));
     }
 
     @Test

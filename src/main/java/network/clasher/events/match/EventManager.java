@@ -8,6 +8,7 @@ import network.clasher.events.arena.ArenaBlockTracker;
 import network.clasher.events.arena.ArenaManager;
 import network.clasher.events.gui.EventGui;
 import network.clasher.events.gui.EventMenuHolder;
+import network.clasher.events.hook.EssentialsHook;
 import network.clasher.events.hud.EventHudManager;
 import network.clasher.events.hud.HologramManager;
 import network.clasher.events.hud.LobbyNpcManager;
@@ -114,6 +115,7 @@ public final class EventManager implements Listener {
     private final JavaPlugin plugin;
     private final CombatBorders borders;
     private CombatAttribution combatAttribution = new CombatAttribution();
+    private EssentialsHook essentials;
     private final ArenaManager arenaManager;
     private final KitManager kitManager;
     private final DataStore data;
@@ -281,6 +283,24 @@ public final class EventManager implements Listener {
         if (combatAttribution != null) {
             this.combatAttribution = combatAttribution;
         }
+    }
+
+    public void setEssentialsHook(EssentialsHook essentials) {
+        this.essentials = essentials;
+    }
+
+    public EssentialsHook essentialsHook() {
+        return essentials;
+    }
+
+    public void adminToggleAutoFillSolos(CommandSender sender) {
+        boolean next = !plugin.getConfig().getBoolean("tournament.auto-fill-solos", true);
+        plugin.getConfig().set("tournament.auto-fill-solos", next);
+        plugin.saveConfig();
+        broadcast("<gold>Tournament Auto-Fill Solos:</gold> "
+                + (next ? "<green><bold>ENABLED</bold></green> <gray>(Solo players auto-pair at start)</gray>"
+                : "<red><bold>DISABLED</bold></red> <gray>(Squads keep their exact lobby roster)</gray>"));
+        refreshHologramsSafe();
     }
 
     public Set<EventModifier> activeModifiers() {
@@ -483,13 +503,18 @@ public final class EventManager implements Listener {
                     + FormatUtil.formatDuration(countdownRemaining) + "</yellow>";
         } else if (celebrating && squads.championTeam() != null) {
             statusLine = "<gold><bold>🏆 CHAMPIONS: " + FormatUtil.escape(squads.championTeam().name()) + "</bold></gold>";
+        } else if (squads.isFfaStyle()) {
+            statusLine = "<red><bold>🔥 LIVE FFA:</bold></red> <green>" + squads.aliveTeamCount() + " Squads</green> <dark_gray>•</dark_gray> <yellow>" + alive.size() + " Alive</yellow>";
         } else {
             TournamentSquadManager.ActiveMatchup m = squads.currentMatchup();
             statusLine = m != null ? "<red><bold>LIVE: " + m.seriesBadge() + "</bold></red>" : "<aqua><bold>ROUND " + squads.currentRound() + "</bold></aqua>";
         }
+        String modeExtra = squads.isFfaStyle()
+                ? " <dark_gray>•</dark_gray> <light_purple>Battle Royale Squads</light_purple>"
+                : (squads.isBo3Finals() ? " <dark_gray>•</dark_gray> <yellow>Bo3 Grand Finals</yellow>" : "");
         return "<gold><bold>⚔ " + squads.formatLabel().toUpperCase(Locale.ROOT) + " TOURNAMENT HALL ⚔</bold></gold>\n"
                 + "<gray>Kit:</gray> <aqua><bold>" + FormatUtil.escape(kitLabel) + "</bold></aqua>"
-                + (squads.isBo3Finals() ? " <dark_gray>•</dark_gray> <yellow>Bo3 Grand Finals</yellow>" : "") + "\n\n"
+                + modeExtra + "\n\n"
                 + statusLine + "\n"
                 + "<gray>Players:</gray> <white>" + participants.size() + "</white> <dark_gray>|</dark_gray> <gray>Squads:</gray> <green>"
                 + squads.allTeams().size() + "</green> <gray>(" + squads.readyTeamCount() + " full)</gray>\n"
@@ -538,21 +563,41 @@ public final class EventManager implements Listener {
             }
             return sb.toString();
         }
+        if (squads.isFfaStyle()) {
+            StringBuilder sb = new StringBuilder("<gold><bold>🔥 LIVE " + squads.formatLabel().toUpperCase(Locale.ROOT)
+                    + " STANDINGS</bold></gold>\n<dark_gray><st>------------------</st></dark_gray>");
+            sb.append("\n<green>Squads Alive:</green> <white><bold>").append(squads.aliveTeamCount())
+                    .append("</bold></white><gray>/").append(squads.allTeams().size()).append("</gray>");
+            sb.append("\n<yellow>Fighters Alive:</yellow> <white>").append(alive.size()).append("</white>");
+            int shown = 0;
+            for (TournamentSquadManager.TournamentTeam t : squads.aliveTeams()) {
+                if (shown++ >= 5) break;
+                int aliveMembers = 0;
+                for (UUID m : t.members()) if (alive.contains(m)) aliveMembers++;
+                sb.append("\n<green>●</green> <white>").append(FormatUtil.escape(t.name()))
+                        .append("</white> <gray>(").append(aliveMembers).append("/").append(t.size()).append(")</gray>");
+            }
+            return sb.toString();
+        }
         StringBuilder sb = new StringBuilder("<gold><bold>🏆 LIVE BRACKET — R" + squads.currentRound() + "</bold></gold>\n<dark_gray><st>------------------</st></dark_gray>");
         TournamentSquadManager.ActiveMatchup cur = squads.currentMatchup();
         if (cur != null) {
-            sb.append("\n<red><bold>NOW:</bold></red> <white>").append(FormatUtil.escape(cur.teamA().name()))
+            sb.append("\n<red><bold>⚔ NOW:</bold></red> <white>").append(FormatUtil.escape(cur.teamA().name()))
                     .append("</white> <gray>vs</gray> <white>").append(FormatUtil.escape(cur.teamB().name())).append("</white>");
             if (cur.bo3Series()) {
                 sb.append("\n<gold>Series: ").append(cur.winsA()).append(" - ").append(cur.winsB()).append(" (Bo3)</gold>");
             }
         }
         List<TournamentSquadManager.MatchPair> next = squads.upcomingMatchups();
-        int maxNext = Math.min(3, next.size());
+        int maxNext = Math.min(4, next.size());
         for (int i = 0; i < maxNext; i++) {
             TournamentSquadManager.MatchPair mp = next.get(i);
-            sb.append("\n<yellow>Next:</yellow> <gray>").append(FormatUtil.escape(mp.teamA().name()))
-                    .append(" vs ").append(FormatUtil.escape(mp.teamB().name())).append("</gray>");
+            String tag = i == 0 ? "<gold><bold>⏭ UP NEXT:</bold></gold> " : "<yellow>#" + (i + 1) + ":</yellow> ";
+            sb.append("\n").append(tag).append("<white>").append(FormatUtil.escape(mp.teamA().name()))
+                    .append("</white> <gray>vs</gray> <white>").append(FormatUtil.escape(mp.teamB().name())).append("</white>");
+        }
+        if (squads.lastByeTeam() != null) {
+            sb.append("\n<aqua>Bye:</aqua> <gray>").append(FormatUtil.escape(squads.lastByeTeam().name())).append("</gray>");
         }
         if (!squads.roundWinners().isEmpty()) {
             sb.append("\n<green>Advanced:</green> <white>").append(squads.roundWinners().size()).append(" squad(s)</white>");
@@ -833,7 +878,7 @@ public final class EventManager implements Listener {
     }
 
     private void applyTournamentKitSelection(String kitId, int votesWon) {
-        String nextArena = squads.teamSize() == 1 ? arenaManager.duelArenaId(kitId) : kitId;
+        String nextArena = (squads.isBracketStyle() && squads.teamSize() == 1) ? arenaManager.duelArenaId(kitId) : kitId;
         if (!arenaManager.exists(nextArena) || !kitManager.exists(kitId)) return;
         arenaManager.setArenaBuildAllowed(selectedArena, false);
         selectedKit = kitId;
@@ -859,21 +904,32 @@ public final class EventManager implements Listener {
     // -------------------------------------------------------------------------
 
     public void createEvent(String rawMode) {
-        createEvent(rawMode, null, null);
+        createEvent(rawMode, null, null, null);
     }
 
     public void createEvent(String rawMode, String kitOverride) {
-        createEvent(rawMode, kitOverride, null);
+        createEvent(rawMode, kitOverride, null, null);
+    }
+
+    public void createEvent(String rawMode, String kitOverride, Integer teamSizeOverride) {
+        createEvent(rawMode, kitOverride, teamSizeOverride, null);
     }
 
     /**
-     * Opens registration for an official Server Event, with optional kit/arena override
-     * and tournament team size (1v1 / 2v2 / 3v3 / 4v4).
-     * Automatically routes 1v1 Duels & 1v1 Tournaments to dedicated 1v1 Duel Arenas (`duel-*`),
-     * routes Team Tournaments to the Grand Esports Tournament Hall, and clears active casual duels!
+     * Opens registration for an official Server Event, with optional kit/arena override,
+     * tournament squad size (1..4: Solo/Duo/Trio/Squad), and tournament style (BRACKET vs FFA).
+     * Automatically routes 1v1 Duels & 1v1 Bracket Tournaments to dedicated 1v1 Duel Arenas (`duel-*`),
+     * routes Team & FFA Squads Tournaments to grand arenas & the Grand Tournament Hall, and clears casual duels!
      */
-    public void createEvent(String rawMode, String kitOverride, Integer teamSizeOverride) {
-        Optional<EventMode> parsed = EventMode.fromInput(rawMode);
+    public void createEvent(String rawMode, String kitOverride, Integer teamSizeOverride, TournamentSquadManager.TournamentStyle styleOverride) {
+        String normalizedMode = rawMode == null ? "" : rawMode.trim().toLowerCase(Locale.ROOT);
+        TournamentSquadManager.TournamentStyle inferredStyle = styleOverride;
+        if (normalizedMode.equals("ffa-tournament") || normalizedMode.equals("ffatournament")
+                || normalizedMode.equals("ffa-tourney") || normalizedMode.equals("ffatourney")) {
+            normalizedMode = "tournament";
+            if (inferredStyle == null) inferredStyle = TournamentSquadManager.TournamentStyle.FFA;
+        }
+        Optional<EventMode> parsed = EventMode.fromInput(normalizedMode);
         if (parsed.isEmpty()) {
             broadcast("<red>Unknown event mode: " + FormatUtil.escape(rawMode) + "</red>");
             return;
@@ -909,14 +965,18 @@ public final class EventManager implements Listener {
             selectedKit = eventMode.defaultKitId();
         }
 
-        // Configure tournament squad format & resolve dedicated 1v1 duel vs grand main arena!
+        // Configure tournament squad format & style (BRACKET 1v1-4v4 vs FFA Solo/Duo/Trio/Squad)
         if (eventMode == EventMode.TOURNAMENT) {
             int defaultSize = plugin.getConfig().getInt("tournament.default-team-size", 2);
             int chosenSize = teamSizeOverride != null ? teamSizeOverride : defaultSize;
+            TournamentSquadManager.TournamentStyle defaultStyle = TournamentSquadManager.TournamentStyle.fromInput(
+                    plugin.getConfig().getString("tournament.default-style", "bracket"),
+                    TournamentSquadManager.TournamentStyle.BRACKET);
+            TournamentSquadManager.TournamentStyle chosenStyle = inferredStyle != null ? inferredStyle : defaultStyle;
             boolean bo3 = plugin.getConfig().getBoolean("tournament.bo3-finals", true);
-            squads.reset(chosenSize, bo3);
+            squads.reset(chosenSize, bo3, chosenStyle);
             squads.setParallelRounds(plugin.getConfig().getBoolean("tournament.parallel-rounds", false));
-            selectedArena = (squads.teamSize() == 1 && !"crystal-ffa".equals(resolvedBaseArena))
+            selectedArena = (squads.isBracketStyle() && squads.teamSize() == 1 && !"crystal-ffa".equals(resolvedBaseArena))
                     ? arenaManager.duelArenaId(selectedKit) : resolvedBaseArena;
         } else if (eventMode == EventMode.DUEL) {
             selectedArena = "crystal-ffa".equals(resolvedBaseArena) ? "crystal-ffa" : arenaManager.duelArenaId(selectedKit);
@@ -977,12 +1037,14 @@ public final class EventManager implements Listener {
     }
 
     public void setCountdownSeconds(int seconds) {
-        if (seconds <= 0 || !eventOpen) return;
-        countdownRemaining = seconds;
-        countdownInitial = Math.max(seconds, 1);
+        if (seconds <= 0) return;
         plugin.getConfig().set("default-registration-seconds", seconds);
         plugin.saveConfig();
-        startCountdown();
+        if (eventOpen) {
+            countdownRemaining = seconds;
+            countdownInitial = Math.max(seconds, 1);
+            startCountdown();
+        }
     }
 
     /**
@@ -1246,6 +1308,7 @@ public final class EventManager implements Listener {
                 }
                 fighter.setGameMode(GameMode.SURVIVAL);
                 exitProSpectatorMode(fighter);
+                if (essentials != null) essentials.prepareForCombat(fighter);
                 resetVitals(fighter);
                 fighter.teleport(points.get(index++ % points.size()));
                 lastMovementAt.put(id, System.currentTimeMillis());
@@ -1491,11 +1554,15 @@ public final class EventManager implements Listener {
                 + participants.size() + "/" + maxPlayers + "</green><dark_gray>)</dark_gray>");
         if (eventMode == EventMode.TOURNAMENT) {
             if (squads.isTeamMode()) {
+                String styleHint = squads.isFfaStyle()
+                        ? "All squads fight in ONE Battle Royale arena — last squad standing wins!"
+                        : "Single-elimination bracket — check /event bracket for live & upcoming fights!";
                 player.sendMessage(FormatUtil.mm(PREFIX + "<gold><bold>Welcome to the " + squads.formatLabel().toUpperCase(Locale.ROOT)
-                        + " Tournament Hall!</bold></gold> <gray>Form your squad before the timer ends: "
-                        + "<yellow>/event squad invite <player></yellow>, <yellow>/event squad name <name></yellow>, or right-click your <aqua>Squad Manager</aqua>!</gray>"));
+                        + " Tournament Hall!</bold></gold> <gray>" + styleHint + " Form your squad: "
+                        + "<yellow>/event squad invite <player></yellow>, <yellow>/event squad name <name></yellow>, or right-click <aqua>Squad Manager</aqua>!</gray>"));
             } else {
-                player.sendMessage(FormatUtil.mm(PREFIX + "<gold><bold>Welcome to the 1v1 Tournament Hall!</bold></gold> <gray>Right-click <aqua>Bracket Viewer</aqua> or <green>Edit Kit Layout</green> while waiting!</gray>"));
+                player.sendMessage(FormatUtil.mm(PREFIX + "<gold><bold>Welcome to the " + squads.formatLabel().toUpperCase(Locale.ROOT)
+                        + " Tournament Hall!</bold></gold> <gray>Right-click <aqua>Live Bracket / Standings</aqua> or <green>Edit Kit Layout</green> while waiting!</gray>"));
             }
             refreshHologramsSafe();
         }
@@ -1534,9 +1601,13 @@ public final class EventManager implements Listener {
         hud.clearForPlayer(player);
         PlayerSnapshot snapshot = snapshots.get(id);
         if (snapshot != null && !player.isDead()) {
-            snapshot.restore(player, resolveReturnLocation());
+            Location ret = resolveReturnLocation();
+            snapshot.restore(player, ret);
             snapshots.remove(id);
             data.removePersistedSnapshot(id);
+            if (essentials != null) essentials.restoreAfterCombat(player, ret, arenaManager.sharedWorldName());
+        } else if (essentials != null) {
+            essentials.clearTracking(id);
         }
         player.sendMessage(FormatUtil.mm(PREFIX + "<green>You left the event and your state was restored.</green>"));
 
@@ -1591,6 +1662,7 @@ public final class EventManager implements Listener {
         }
         target.getInventory().clear();
         target.setGameMode(GameMode.SURVIVAL);
+        if (essentials != null) essentials.prepareForCombat(target);
         resetVitals(target);
         target.teleport(points.get(random.nextInt(points.size())));
         removeRulesBooks(target);
@@ -2133,6 +2205,12 @@ public final class EventManager implements Listener {
                 }
             }
 
+            // FFA Squads Tournament (Solo / Duo / Trio / Squad Battle Royale — all squads fight in ONE arena!)
+            if (squads.isFfaStyle()) {
+                startFfaTournamentMatch(onlineSet);
+                return;
+            }
+
             int teamCount = squads.startBracket(onlineSet, random);
             if (teamCount < 2) {
                 broadcast("<red>Tournament requires at least 2 teams to start the bracket (currently " + teamCount + ").</red>");
@@ -2291,7 +2369,121 @@ public final class EventManager implements Listener {
         startGracePeriod(alive, match.teamA().name() + " vs " + match.teamB().name());
         hud.broadcastTitle(spectators, headline, matchupLine, 100, 1700, 300);
         broadcast(headline + " <dark_gray>—</dark_gray> " + matchupLine);
+        notifyUpcomingTournamentMatch();
         refreshHologramsSafe();
+    }
+
+    private void startFfaTournamentMatch(Set<UUID> onlineSet) {
+        int squadCount = squads.startFfaTournament(onlineSet);
+        if (squadCount < 2) {
+            broadcast("<red>" + squads.formatLabel() + " Tournament requires at least 2 squads to start (currently " + squadCount + ").</red>");
+            stopEvent("Tournament cancelled: not enough squads");
+            return;
+        }
+        Arena arena = arenaManager.get(selectedArena);
+        List<Location> points = arena == null ? List.of() : arenaManager.spawns(arena, "wave1");
+        if (points.isEmpty() && arena != null) points = arenaManager.spawns(arena, "final");
+        if (arena == null || points.isEmpty()) {
+            stopEvent("No wave1 spawn points configured for " + selectedArena);
+            return;
+        }
+
+        blockTracker.startTracking(arenaManager.sharedWorldName(), arena);
+        arenaManager.setArenaBuildAllowed(selectedArena, isDestructibleCurrentMatch());
+        eventOpen = false;
+        eventRunning = true;
+        paused = false;
+        pausedAtMs = 0L;
+        matchStartedAt = System.currentTimeMillis();
+        phase = squadCount == 2 ? "final" : "wave1";
+        initialFighters = onlineSet.size();
+        alive.clear();
+        spectators.clear();
+        teams.clear();
+
+        List<TournamentSquadManager.TournamentTeam> activeSquads = squads.aliveTeams();
+        Collections.shuffle(activeSquads, random);
+        int spawnIdx = 0;
+        for (TournamentSquadManager.TournamentTeam team : activeSquads) {
+            List<Player> members = onlineMembers(team);
+            if (members.isEmpty()) {
+                team.setEliminated(true);
+                continue;
+            }
+            Location baseSpawn = points.get(spawnIdx++ % points.size());
+            int count = members.size();
+            for (int i = 0; i < count; i++) {
+                Player fighter = members.get(i);
+                UUID id = fighter.getUniqueId();
+                snapshotIfNeeded(fighter);
+                alive.add(id);
+                teams.put(id, team.id());
+                if (isDestructibleCurrentMatch()) {
+                    arenaManager.addArenaBuilder(selectedArena, id);
+                }
+                fighter.setGameMode(GameMode.SURVIVAL);
+                exitProSpectatorMode(fighter);
+                if (essentials != null) essentials.prepareForCombat(fighter);
+                resetVitals(fighter);
+                Location tpLoc = baseSpawn.clone();
+                if (count > 1) {
+                    double angle = (2.0 * Math.PI * i) / count;
+                    double ox = Math.cos(angle) * 1.25;
+                    double oz = Math.sin(angle) * 1.25;
+                    if (arena.isInsideCombatBounds(tpLoc.getX() + ox, tpLoc.getY(), tpLoc.getZ() + oz)) {
+                        tpLoc.add(ox, 0.0, oz);
+                    }
+                }
+                fighter.setFallDistance(0f);
+                fighter.teleport(tpLoc);
+                lastMovementAt.put(id, System.currentTimeMillis());
+                removeRulesBooks(fighter);
+                giveKitWithPlayerLayout(fighter, selectedKit);
+                kitDelivered.add(id);
+                applyModifiersToFighter(fighter);
+                hideAllSpectatorsFrom(fighter);
+            }
+        }
+
+        if (activeBorder != null) {
+            borders.stop(activeBorder);
+            activeBorder = null;
+        }
+        applyPhaseBorder(phase);
+        if (phase.equals("final")) applyFinalDuelGlowIfEnabled();
+        startGracePeriod(alive, squads.formatLabel() + " Tournament");
+        refreshHologramsSafe();
+        broadcast("<gold><bold>🔥 " + squads.formatLabel().toUpperCase(Locale.ROOT) + " TOURNAMENT BEGINS! 🔥</bold></gold> "
+                + "<yellow>" + squads.aliveTeamCount() + " squads (" + alive.size() + " fighters)</yellow> <dark_gray>•</dark_gray> "
+                + "<green>Last standing squad wins!</green>");
+    }
+
+    private void notifyUpcomingTournamentMatch() {
+        if (!squads.isBracketStyle()) return;
+        TournamentSquadManager.MatchPair next = squads.peekNextMatchup();
+        if (next == null) {
+            if (squads.lastByeTeam() != null && squads.upcomingMatchups().isEmpty()) {
+                broadcast("<gray>On Deck next round (Bye):</gray> <aqua>" + FormatUtil.escape(squads.lastByeTeam().name()) + "</aqua>");
+            }
+            return;
+        }
+        broadcast("<gold><bold>⏭ UP NEXT:</bold></gold> <red>" + FormatUtil.escape(next.teamA().name())
+                + "</red> <gray>vs</gray> <blue>" + FormatUtil.escape(next.teamB().name())
+                + "</blue> <dark_gray>(Get ready!)</dark_gray>");
+        notifyUpNextSide(next.teamA(), next.teamB());
+        notifyUpNextSide(next.teamB(), next.teamA());
+    }
+
+    private void notifyUpNextSide(TournamentSquadManager.TournamentTeam side, TournamentSquadManager.TournamentTeam opp) {
+        for (UUID m : side.members()) {
+            Player p = Bukkit.getPlayer(m);
+            if (p != null && p.isOnline()) {
+                playCue(p, "join");
+                p.sendMessage(FormatUtil.mm(PREFIX + "<gold><bold>⚡ YOU ARE UP NEXT!</bold></gold> <gray>Get ready to fight</gray> <yellow><bold>"
+                        + FormatUtil.escape(opp.name()) + "</bold></yellow> <gray>right after this match!</gray>"));
+                p.sendActionBar(FormatUtil.mm("<gold><bold>⚡ UP NEXT:</bold></gold> <yellow>You vs " + FormatUtil.escape(opp.name()) + "</yellow>"));
+            }
+        }
     }
 
     private List<String> collectParallelTournamentArenas() {
@@ -2451,6 +2643,7 @@ public final class EventManager implements Listener {
                 arenaManager.addArenaBuilder(targetArenaId, id);
             }
             p.setGameMode(GameMode.SURVIVAL);
+            if (essentials != null) essentials.prepareForCombat(p);
             resetVitals(p);
             Location tpLoc = baseSpawn.clone();
             if (count > 1 && arena != null) {
@@ -2471,6 +2664,11 @@ public final class EventManager implements Listener {
 
     private void checkTournamentMatchEnd() {
         if (!eventRunning || eventMode != EventMode.TOURNAMENT || celebrating) return;
+        // FFA Squads Tournament (Solo / Duo / Trio / Squad Battle Royale)
+        if (squads.isFfaStyle()) {
+            checkFfaTournamentState();
+            return;
+        }
         // Check any active parallel matches first!
         if (!activeParallelMatches.isEmpty()) {
             for (ParallelMatch pm : new ArrayList<>(activeParallelMatches)) {
@@ -2496,6 +2694,67 @@ public final class EventManager implements Listener {
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (match.equals(squads.currentMatchup())) completeTournamentMatch(winnerTeamId);
         });
+    }
+
+    private void checkFfaTournamentState() {
+        if (!eventRunning || eventCompleted || celebrating || !squads.isFfaStyle()) return;
+        for (TournamentSquadManager.TournamentTeam team : new ArrayList<>(squads.aliveTeams())) {
+            boolean anyAlive = false;
+            for (UUID m : team.members()) {
+                if (alive.contains(m)) {
+                    anyAlive = true;
+                    break;
+                }
+            }
+            if (!anyAlive) {
+                TournamentSquadManager.TournamentTeam champ = squads.markFfaTeamEliminated(team.id());
+                int leftSquads = squads.aliveTeamCount();
+                if (squads.isTeamMode()) {
+                    broadcast("<red><bold>☠ SQUAD WIPED!</bold></red> <gray>" + FormatUtil.escape(team.name())
+                            + " has been eliminated!</gray> <yellow>(" + leftSquads + " squads left)</yellow>");
+                }
+                refreshHologramsSafe();
+                if (champ != null) {
+                    TournamentSquadManager.TournamentTeam winner = champ;
+                    Bukkit.getScheduler().runTask(plugin, () -> finishTournamentChampion(winner));
+                    return;
+                }
+            }
+        }
+        int remainingSquads = squads.aliveTeamCount();
+        if (remainingSquads == 1) {
+            TournamentSquadManager.TournamentTeam sole = squads.aliveTeams().get(0);
+            Bukkit.getScheduler().runTask(plugin, () -> finishTournamentChampion(sole));
+            return;
+        }
+        if (remainingSquads == 0 || alive.isEmpty()) {
+            stopEvent("FFA Tournament ended with no winner");
+            return;
+        }
+        // Smooth border progression without disruptive mid-fight teleports in Squad FFA!
+        if (remainingSquads == 2 && !phase.equals("final")) {
+            phase = "final";
+            applyPhaseBorder("final");
+            applyFinalDuelGlowIfEnabled();
+            List<TournamentSquadManager.TournamentTeam> finalTwo = squads.aliveTeams();
+            String vsLine = "<red>" + FormatUtil.escape(finalTwo.get(0).name()) + "</red> <gray>vs</gray> <blue>"
+                    + FormatUtil.escape(finalTwo.get(1).name()) + "</blue>";
+            hud.broadcastTitle(eventViewers(), "<gold><bold>⚔ FINAL 2 SQUADS! ⚔</bold></gold>", vsLine, 100, 1600, 300);
+            broadcast("<gold><bold>⚔ FINAL 2 SQUADS:</bold></gold> " + vsLine + " <dark_gray>•</dark_gray> <red>Border closing to final zone!</red>");
+        } else if (phase.equals("wave1")) {
+            int threshold = EventMode.calculateWave2Threshold(initialFighters);
+            if (threshold != -1 && alive.size() <= threshold) {
+                phase = "wave2";
+                applyPhaseBorder("wave2");
+                hud.broadcastTitle(eventViewers(), "<gold><bold>WAVE 2</bold></gold>",
+                        "<green>" + remainingSquads + " squads • " + alive.size() + " fighters remain!</green>", 100, 1400, 300);
+                broadcast("<yellow><bold>WAVE 2!</bold></yellow> <green>" + remainingSquads + " squads (" + alive.size() + " fighters) remain — border shrinking!</green>");
+            } else {
+                shrinkBorderForAliveCount(alive.size());
+            }
+        } else {
+            shrinkBorderForAliveCount(alive.size());
+        }
     }
 
     private void completeTournamentMatch(int winningTeamId) {
@@ -3051,7 +3310,15 @@ public final class EventManager implements Listener {
 
                 float aliveRatio = initialFighters > 0 ? (float) alive.size() / initialFighters : 1.0f;
                 BossBar.Color barColor = aliveRatio > 0.5f ? BossBar.Color.GREEN : (aliveRatio > 0.25f ? BossBar.Color.YELLOW : BossBar.Color.RED);
-                if (eventMode == EventMode.TOURNAMENT && squads.currentMatchup() != null) {
+                if (eventMode == EventMode.TOURNAMENT && squads.isFfaStyle()) {
+                    int bInt = (int) Math.round(currentBorderSize());
+                    String borderSeg = bInt > 0 ? " <dark_gray>|</dark_gray> <red>Border " + bInt + "x" + bInt + "</red>" : "";
+                    hud.updateBossBar(
+                            "<gold><bold>🔥 " + squads.formatLabel().toUpperCase(Locale.ROOT) + " TOURNAMENT</bold></gold> <dark_gray>|</dark_gray> <green>"
+                                    + squads.aliveTeamCount() + " Squads</green> <dark_gray>•</dark_gray> <yellow>" + alive.size() + " Alive</yellow>" + borderSeg,
+                            aliveRatio, barColor, viewers
+                    );
+                } else if (eventMode == EventMode.TOURNAMENT && squads.currentMatchup() != null) {
                     TournamentSquadManager.ActiveMatchup m = squads.currentMatchup();
                     int aliveA = 0, aliveB = 0;
                     for (UUID fid : alive) {
@@ -3060,10 +3327,14 @@ public final class EventManager implements Listener {
                         else if (side != null && side == 2) aliveB++;
                     }
                     String seriesTxt = m.bo3Series() ? " <dark_gray>|</dark_gray> <gold>Bo3 " + m.winsA() + "-" + m.winsB() + "</gold>" : "";
+                    TournamentSquadManager.MatchPair next = squads.peekNextMatchup();
+                    String nextSeg = next != null
+                            ? " <dark_gray>|</dark_gray> <yellow>Next: " + FormatUtil.escape(trimShort(next.teamA().name(), 9))
+                            + " vs " + FormatUtil.escape(trimShort(next.teamB().name(), 9)) + "</yellow>" : "";
                     hud.updateBossBar(
-                            "<gold><bold>" + squads.formatLabel().toUpperCase(Locale.ROOT) + " " + (m.grandFinal() ? "GRAND FINAL" : "R" + m.round())
+                            "<gold><bold>" + squads.formatLabel().toUpperCase(Locale.ROOT) + " " + (m.grandFinal() ? "FINAL" : "R" + m.round())
                                     + "</bold></gold> <dark_gray>|</dark_gray> <red>" + FormatUtil.escape(m.teamA().name()) + " (" + aliveA + ")</red>"
-                                    + " <gray>vs</gray> <blue>" + FormatUtil.escape(m.teamB().name()) + " (" + aliveB + ")</blue>" + seriesTxt,
+                                    + " <gray>vs</gray> <blue>" + FormatUtil.escape(m.teamB().name()) + " (" + aliveB + ")</blue>" + seriesTxt + nextSeg,
                             1.0f, m.grandFinal() ? BossBar.Color.PURPLE : BossBar.Color.YELLOW, viewers
                     );
                 } else if (!activeParallelMatches.isEmpty()) {
@@ -3101,8 +3372,9 @@ public final class EventManager implements Listener {
             long elapsedSec = eventRunning ? Math.max(0L, (System.currentTimeMillis() - matchStartedAt) / 1000L) : 0L;
             int liveBorderInt = eventRunning ? (int) Math.round(currentBorderSize()) : 0;
             Map<UUID, Integer> teamSnapshot = (eventMode == EventMode.TEAM_WARS || eventMode == EventMode.TOURNAMENT) ? teams : Map.of();
+            boolean multiSquadHud = eventMode == EventMode.TOURNAMENT && squads.isFfaStyle() && squads.isTeamMode();
             String displayMode = eventMode == EventMode.TOURNAMENT
-                    ? squads.formatLabel().toUpperCase(Locale.ROOT) + " Tourney"
+                    ? squads.shortFormatLabel() + " Tourney"
                     : eventMode.displayName();
             for (UUID id : viewers) {
                 Player viewer = Bukkit.getPlayer(id);
@@ -3124,37 +3396,73 @@ public final class EventManager implements Listener {
                         elapsedSec,
                         border != null ? (int) Math.round(border.size()) : liveBorderInt,
                         teamSnapshot,
-                        extraLines
+                        extraLines,
+                        multiSquadHud
                 );
             }
         }, 20L, 20L);
     }
 
     private List<String> buildSidebarExtras(UUID playerId) {
-        if (eventMode != EventMode.TOURNAMENT) return List.of();
         List<String> lines = new ArrayList<>();
+        if (eventMode == EventMode.TEAM_WARS && eventRunning) {
+            int redAlive = 0, blueAlive = 0;
+            for (UUID fid : alive) {
+                Integer t = teams.get(fid);
+                if (t != null && t == 1) redAlive++;
+                else if (t != null && t == 2) blueAlive++;
+            }
+            lines.add("<gray>▏</gray> <red>Red: <bold>" + redAlive + "</bold></red> <dark_gray>vs</dark_gray> <blue>Blue: <bold>" + blueAlive + "</bold></blue>");
+        }
+        if (eventMode != EventMode.TOURNAMENT) return lines;
         TournamentSquadManager.TournamentTeam sq = squads.teamOf(playerId);
         if (eventOpen) {
             if (sq != null && squads.isTeamMode()) {
-                lines.add("<gray>Squad:</gray> <gold>" + FormatUtil.escape(sq.name())
+                lines.add("<gray>▏ Squad:</gray> <gold>" + FormatUtil.escape(trimShort(sq.name(), 12))
                         + "</gold> <gray>(" + sq.size() + "/" + squads.teamSize() + ")</gray>");
             }
-            lines.add("<gray>Teams:</gray> <green>" + squads.allTeams().size() + "</green> <gray>(" + squads.readyTeamCount() + " full)</gray>");
+            lines.add("<gray>▏ Squads:</gray> <green>" + squads.allTeams().size() + "</green> <gray>(" + squads.readyTeamCount() + " full)</gray>");
             if (kitVoteOpen) {
-                lines.add("<aqua>Kit Vote:</aqua> <yellow>" + FormatUtil.formatDuration(kitVoteRemaining) + "</yellow>");
+                lines.add("<gray>▏ Kit Vote:</gray> <yellow>" + FormatUtil.formatDuration(kitVoteRemaining) + "</yellow>");
             }
         } else if (eventRunning) {
-            TournamentSquadManager.ActiveMatchup cur = squads.currentMatchup();
-            if (cur != null) {
-                lines.add("<gold>" + (cur.grandFinal() ? "GRAND FINAL" : "Round " + cur.round()) + "</gold>"
-                        + (cur.bo3Series() ? " <yellow>(" + cur.winsA() + "-" + cur.winsB() + ")</yellow>" : ""));
-            }
-            if (sq != null && squads.isTeamMode()) {
-                lines.add("<gray>Your Squad:</gray> " + (sq.isEliminated() ? "<red><st>" : "<green>")
-                        + FormatUtil.escape(sq.name()) + (sq.isEliminated() ? "</st></red>" : "</green>"));
+            if (squads.isFfaStyle()) {
+                lines.add("<gray>▏ Squads:</gray> <green><bold>" + squads.aliveTeamCount() + "</bold></green><dark_gray>/</dark_gray><gray>" + squads.allTeams().size() + "</gray>");
+                if (sq != null && squads.isTeamMode()) {
+                    int myAlive = 0;
+                    for (UUID m : sq.members()) if (alive.contains(m)) myAlive++;
+                    lines.add("<gray>▏ Yours:</gray> " + (sq.isEliminated() ? "<red><st>" + FormatUtil.escape(trimShort(sq.name(), 11)) + "</st></red>"
+                            : "<green>" + FormatUtil.escape(trimShort(sq.name(), 10)) + " (" + myAlive + "/" + sq.size() + ")</green>"));
+                }
+            } else {
+                TournamentSquadManager.ActiveMatchup cur = squads.currentMatchup();
+                if (cur != null) {
+                    lines.add("<gray>▏</gray> <gold><bold>" + (cur.grandFinal() ? "GRAND FINAL" : "Round " + cur.round()) + "</bold></gold>"
+                            + (cur.bo3Series() ? " <yellow>(" + cur.winsA() + "-" + cur.winsB() + ")</yellow>" : ""));
+                    lines.add("<gray>▏ Now:</gray> <red>" + FormatUtil.escape(trimShort(cur.teamA().name(), 8))
+                            + "</red> <gray>v</gray> <blue>" + FormatUtil.escape(trimShort(cur.teamB().name(), 8)) + "</blue>");
+                }
+                TournamentSquadManager.MatchPair next = squads.peekNextMatchup();
+                if (next != null) {
+                    if (squads.isPlayerUpNext(playerId)) {
+                        lines.add("<gold><bold>⚡ YOU'RE UP NEXT!</bold></gold>");
+                    } else {
+                        lines.add("<gray>▏ Next:</gray> <yellow>" + FormatUtil.escape(trimShort(next.teamA().name(), 8))
+                                + "</yellow> <gray>v</gray> <yellow>" + FormatUtil.escape(trimShort(next.teamB().name(), 8)) + "</yellow>");
+                    }
+                }
+                if (sq != null && squads.isTeamMode()) {
+                    lines.add("<gray>▏ Squad:</gray> " + (sq.isEliminated() ? "<red><st>" : "<green>")
+                            + FormatUtil.escape(trimShort(sq.name(), 12)) + (sq.isEliminated() ? "</st></red>" : "</green>"));
+                }
             }
         }
         return lines;
+    }
+
+    private static String trimShort(String raw, int max) {
+        if (raw == null) return "";
+        return raw.length() <= max ? raw : raw.substring(0, Math.max(1, max - 1)) + "…";
     }
 
     // -------------------------------------------------------------------------
@@ -3252,9 +3560,11 @@ public final class EventManager implements Listener {
                 if (participants.contains(entry.getKey())) clearModifiersOnPlayer(player);
                 exitProSpectatorMode(player);
                 hud.clearForPlayer(player);
-                entry.getValue().restore(player, resolveReturnLocation());
+                Location ret = resolveReturnLocation();
+                entry.getValue().restore(player, ret);
                 snapshots.remove(entry.getKey());
                 data.removePersistedSnapshot(entry.getKey());
+                if (essentials != null) essentials.restoreAfterCombat(player, ret, arenaManager.sharedWorldName());
             }
         }
     }
@@ -3729,13 +4039,40 @@ public final class EventManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onAntiEscapeTeleport(PlayerTeleportEvent event) {
-        if (!plugin.getConfig().getBoolean("anti-escape.enabled", true)) return;
-        if (!GUARDED_TP_CAUSES.contains(event.getCause())) return;
         Player player = event.getPlayer();
         UUID id = player.getUniqueId();
-        if (!isInEventSession(id)) return;
         Location to = event.getTo();
         if (to == null) return;
+
+        // EssentialsX /tpa, /warp, /home, /back teleport shield: block non-admins from teleporting into the events world
+        // during active events/duels or escaping an active match via Essentials teleport commands!
+        if ((event.getCause() == PlayerTeleportEvent.TeleportCause.COMMAND
+                || event.getCause() == PlayerTeleportEvent.TeleportCause.PLUGIN)
+                && !player.hasPermission("clasherevents.admin")) {
+            String eventsWorld = arenaManager.sharedWorldName();
+            if (eventRunning && alive.contains(id) && !celebrating && event.getCause() == PlayerTeleportEvent.TeleportCause.COMMAND) {
+                event.setCancelled(true);
+                warnBoundary(player, "<red>Teleport commands are disabled during combat! Use <yellow>/event leave</yellow>.</red>");
+                return;
+            }
+            if (essentials != null && essentials.shouldBlockCommandTpIntoEventsWorld()
+                    && event.getCause() == PlayerTeleportEvent.TeleportCause.COMMAND
+                    && to.getWorld() != null && to.getWorld().getName().equalsIgnoreCase(eventsWorld)
+                    && !isInEventSession(id)
+                    && (casualDuels == null || !casualDuels.isInCasualDuel(id))
+                    && (warmupFfa == null || !warmupFfa.isInFfa(id))) {
+                Arena targetArena = findActiveEventArenaContaining(to);
+                if (targetArena != null || (eventRunning && !celebrating)) {
+                    event.setCancelled(true);
+                    warnBoundary(player, "<red>You cannot teleport into an active Clasher Events arena! Use <yellow>/event spectate</yellow>.</red>");
+                    return;
+                }
+            }
+        }
+
+        if (!plugin.getConfig().getBoolean("anti-escape.enabled", true)) return;
+        if (!GUARDED_TP_CAUSES.contains(event.getCause())) return;
+        if (!isInEventSession(id)) return;
 
         // 1. Waiting players cannot pearl/chorus/portal out of the waiting skybox or lobby!
         if (eventOpen && !alive.contains(id)) {
@@ -4400,15 +4737,17 @@ public final class EventManager implements Listener {
         }
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onRespawn(PlayerRespawnEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         if (!isInEventSession(id)) {
             PlayerSnapshot pending = snapshots.remove(id);
             if (pending != null) {
                 Bukkit.getScheduler().runTask(plugin, () -> {
-                    pending.restore(event.getPlayer(), resolveReturnLocation());
+                    Location ret = resolveReturnLocation();
+                    pending.restore(event.getPlayer(), ret);
                     data.removePersistedSnapshot(id);
+                    if (essentials != null) essentials.restoreAfterCombat(event.getPlayer(), ret, arenaManager.sharedWorldName());
                 });
             }
             return;
@@ -4454,6 +4793,7 @@ public final class EventManager implements Listener {
                 if (!points.isEmpty()) player.teleport(points.get(random.nextInt(points.size())));
                 player.setGameMode(GameMode.SURVIVAL);
                 exitProSpectatorMode(player);
+                if (essentials != null) essentials.prepareForCombat(player);
                 applyModifiersToFighter(player, false);
                 hideAllSpectatorsFrom(player);
                 player.sendMessage(FormatUtil.mm(PREFIX + "<green>Reconnected! Your event state has been restored (no fresh kit issued).</green>"));
@@ -4466,12 +4806,14 @@ public final class EventManager implements Listener {
             Bukkit.getScheduler().runTask(plugin, () -> {
                 Player player = event.getPlayer();
                 if (player.isOnline()) {
-                    pending.restore(player, resolveReturnLocation());
+                    Location ret = resolveReturnLocation();
+                    pending.restore(player, ret);
                     data.removePersistedSnapshot(id);
                     snapshots.remove(id);
                     participants.remove(id);
                     alive.remove(id);
                     spectators.remove(id);
+                    if (essentials != null) essentials.restoreAfterCombat(player, ret, arenaManager.sharedWorldName());
                     player.sendMessage(FormatUtil.mm(PREFIX + "<green>Your inventory and player state were recovered from the previous event session.</green>"));
                     sendEntryInvite(player);
                 }
@@ -4480,6 +4822,7 @@ public final class EventManager implements Listener {
         }
         if (plugin.getConfig().getBoolean("dedicated-server-mode", true)
                 && plugin.getConfig().getBoolean("lobby-protection.teleport-on-server-join", true)
+                && (essentials == null || !essentials.shouldRespectEssentialsSpawnOnJoin())
                 && !event.getPlayer().hasPermission("clasherevents.admin")) {
             Player player = event.getPlayer();
             arenaManager.ensureLobbyReady(() -> {
@@ -4503,6 +4846,7 @@ public final class EventManager implements Listener {
     @EventHandler
     public void onQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
+        if (essentials != null) essentials.clearTracking(id);
         parkourStartedAt.remove(id);
         autoCamHosts.remove(id);
         lastBoundaryWarnAt.remove(id);

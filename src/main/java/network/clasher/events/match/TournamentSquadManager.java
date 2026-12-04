@@ -16,13 +16,28 @@ import java.util.UUID;
 import java.util.function.Function;
 
 /**
- * Pure esports Team Tournament engine supporting 1v1, 2v2, 3v3, and 4v4 formats:
- * - Timed squad formation with teammate invites, accept/decline, kick, leave, & custom team names
- * - Smart auto-fill of solo & incomplete squads without splitting existing friends
- * - Admin controls: force-pair, disband, balanced auto-shuffle, lock/unlock invites, Best-of-3 Grand Finals
- * - Single-elimination bracket with odd-team bye handling, live matchup snapshots, & Bo3 Grand Finals series
+ * Pure esports Team Tournament engine supporting BOTH:
+ * - Bracket Tournaments (1v1, 2v2, 3v3, 4v4 single-elimination with optional Bo3 Grand Finals & Parallel Early Rounds)
+ * - FFA Squads Tournaments (Solo, Duo, Trio, Squad battle royale where all squads drop into one arena simultaneously!)
+ *
+ * Includes timed squad invites, smart solo auto-fill without splitting friends, admin shuffle/pair/disband/lock,
+ * upcoming-matchup peek helpers ("Up Next"), and automatic 1st / 2nd / 3rd place podium tracking.
  */
 public final class TournamentSquadManager {
+
+    public enum TournamentStyle {
+        BRACKET,
+        FFA;
+
+        public static TournamentStyle fromInput(String raw, TournamentStyle fallback) {
+            if (raw == null || raw.isBlank()) return fallback;
+            return switch (raw.trim().toLowerCase(Locale.ROOT)) {
+                case "ffa", "br", "royale", "battleroyale", "ffa-tournament", "ffatournament", "ffatourney" -> FFA;
+                case "bracket", "elim", "elimination", "1v1", "knockout" -> BRACKET;
+                default -> fallback;
+            };
+        }
+    }
 
     public static final class TournamentTeam {
         private final int id;
@@ -113,6 +128,7 @@ public final class TournamentSquadManager {
     ) {}
 
     private int teamSize = 1;
+    private TournamentStyle style = TournamentStyle.BRACKET;
     private boolean invitesLocked = false;
     private boolean bo3Finals = true;
     private boolean parallelRounds = false;
@@ -142,7 +158,12 @@ public final class TournamentSquadManager {
     private TournamentTeam thirdPlaceTeam;
 
     public void reset(int teamSize, boolean bo3Finals) {
+        reset(teamSize, bo3Finals, TournamentStyle.BRACKET);
+    }
+
+    public void reset(int teamSize, boolean bo3Finals, TournamentStyle style) {
         this.teamSize = Math.max(1, Math.min(4, teamSize));
+        this.style = style == null ? TournamentStyle.BRACKET : style;
         this.bo3Finals = bo3Finals;
         this.invitesLocked = false;
         this.bracketStarted = false;
@@ -168,8 +189,35 @@ public final class TournamentSquadManager {
     }
 
     public int teamSize() { return teamSize; }
+    public TournamentStyle style() { return style; }
+    public boolean isFfaStyle() { return style == TournamentStyle.FFA; }
+    public boolean isBracketStyle() { return style == TournamentStyle.BRACKET; }
     public boolean isTeamMode() { return teamSize > 1; }
-    public String formatLabel() { return teamSize + "v" + teamSize; }
+    public String sizeWord() {
+        return switch (teamSize) {
+            case 2 -> "Duo";
+            case 3 -> "Trio";
+            case 4 -> "Squad";
+            default -> "Solo";
+        };
+    }
+    public String formatLabel() {
+        if (style == TournamentStyle.FFA) {
+            return sizeWord() + " FFA";
+        }
+        return teamSize + "v" + teamSize;
+    }
+    public String shortFormatLabel() {
+        if (style == TournamentStyle.FFA) {
+            return switch (teamSize) {
+                case 2 -> "Duo FFA";
+                case 3 -> "Trio FFA";
+                case 4 -> "Squad FFA";
+                default -> "Solo FFA";
+            };
+        }
+        return teamSize + "v" + teamSize;
+    }
     public boolean isInvitesLocked() { return invitesLocked; }
     public void setInvitesLocked(boolean locked) { this.invitesLocked = locked; }
     public boolean isBo3Finals() { return bo3Finals; }
@@ -214,6 +262,109 @@ public final class TournamentSquadManager {
 
     public List<MatchPair> upcomingMatchups() {
         return new ArrayList<>(matchQueue);
+    }
+
+    /**
+     * Peeks the very next upcoming fight (or pending Bo3 Game 2/3 rematch) without removing it from the queue.
+     */
+    public MatchPair peekNextMatchup() {
+        if (!bracketStarted || style != TournamentStyle.BRACKET) return null;
+        if (bo3PendingNextGame && currentTeamA != null && currentTeamB != null) {
+            return new MatchPair(currentTeamA, currentTeamB);
+        }
+        return matchQueue.peekFirst();
+    }
+
+    /**
+     * Returns true if the given player belongs to the very next queued fight ("Up Next!").
+     */
+    public boolean isPlayerUpNext(UUID playerId) {
+        if (playerId == null) return false;
+        MatchPair next = peekNextMatchup();
+        if (next == null) return false;
+        return next.teamA().contains(playerId) || next.teamB().contains(playerId);
+    }
+
+    public List<TournamentTeam> aliveTeams() {
+        List<TournamentTeam> out = new ArrayList<>();
+        for (TournamentTeam t : teamsById.values()) {
+            if (!t.isEliminated()) out.add(t);
+        }
+        return out;
+    }
+
+    public int aliveTeamCount() {
+        int c = 0;
+        for (TournamentTeam t : teamsById.values()) {
+            if (!t.isEliminated()) c++;
+        }
+        return c;
+    }
+
+    /**
+     * Locks squads and begins an FFA Squads Tournament (Solo / Duo / Trio / Squad Battle Royale).
+     * Returns the number of active participating squads.
+     */
+    public int startFfaTournament(Set<UUID> onlinePlayers) {
+        invitesByTarget.clear();
+        invitesLocked = true;
+        matchQueue.clear();
+        roundWinners.clear();
+        eliminatedTeams.clear();
+        lastByeTeam = null;
+        currentTeamA = null;
+        currentTeamB = null;
+        bo3PendingNextGame = false;
+        currentIsGrandFinal = false;
+        championTeam = null;
+        runnerUpTeam = null;
+        thirdPlaceTeam = null;
+
+        int active = 0;
+        for (TournamentTeam team : teamsById.values()) {
+            boolean anyOnline = false;
+            for (UUID m : team.members()) {
+                if (onlinePlayers.contains(m)) {
+                    anyOnline = true;
+                    break;
+                }
+            }
+            team.setEliminated(!anyOnline);
+            if (anyOnline) active++;
+        }
+        if (active < 2) {
+            bracketStarted = false;
+            return active;
+        }
+        style = TournamentStyle.FFA;
+        bracketStarted = true;
+        currentRound = 1;
+        return active;
+    }
+
+    /**
+     * Records a squad as eliminated during an FFA Squads Tournament and returns the champion
+     * once only 1 standing squad remains (automatically populating 2nd and 3rd place podium teams!).
+     */
+    public TournamentTeam markFfaTeamEliminated(int teamId) {
+        if (!bracketStarted || style != TournamentStyle.FFA) return null;
+        TournamentTeam eliminated = teamsById.get(teamId);
+        if (eliminated != null && !eliminated.isEliminated()) {
+            eliminated.setEliminated(true);
+            eliminatedTeams.add(eliminated);
+        }
+        List<TournamentTeam> remaining = aliveTeams();
+        if (remaining.size() == 1) {
+            championTeam = remaining.get(0);
+            if (!eliminatedTeams.isEmpty()) {
+                runnerUpTeam = eliminatedTeams.get(eliminatedTeams.size() - 1);
+            }
+            if (eliminatedTeams.size() >= 2) {
+                thirdPlaceTeam = eliminatedTeams.get(eliminatedTeams.size() - 2);
+            }
+            return championTeam;
+        }
+        return null;
     }
 
     public List<TournamentTeam> roundWinners() {
@@ -265,7 +416,7 @@ public final class TournamentSquadManager {
 
     public ActionResult sendInvite(UUID leaderId, UUID targetId, long nowMs, long expireMs) {
         if (bracketStarted) return ActionResult.fail("Tournament bracket has already started!");
-        if (teamSize <= 1) return ActionResult.fail("This is a 1v1 solo tournament — squads are not used.");
+        if (teamSize <= 1) return ActionResult.fail("This is a solo tournament — squads are not used.");
         if (invitesLocked) return ActionResult.fail("Squad changes are currently locked by an admin.");
         if (leaderId.equals(targetId)) return ActionResult.fail("You cannot invite yourself!");
 
@@ -394,7 +545,7 @@ public final class TournamentSquadManager {
     }
 
     public ActionResult renameSquad(UUID leaderId, String rawName) {
-        if (teamSize <= 1) return ActionResult.fail("Custom squad names are only available in team tournaments (2v2/3v3/4v4).");
+        if (teamSize <= 1) return ActionResult.fail("Custom squad names are only available in Duo/Trio/Squad tournaments.");
         TournamentTeam team = teamOf(leaderId);
         if (team == null) return ActionResult.fail("You are not registered in the tournament.");
         if (!leaderId.equals(team.leader())) return ActionResult.fail("Only your squad leader can rename the team.");

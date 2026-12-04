@@ -2,6 +2,8 @@ package network.clasher.events.match;
 
 import network.clasher.events.arena.ArenaBlockTracker;
 import network.clasher.events.arena.ArenaManager;
+import network.clasher.events.gui.EventMenuHolder;
+import network.clasher.events.hook.EssentialsHook;
 import network.clasher.events.hud.EventHudManager;
 import network.clasher.events.kit.KitManager;
 import network.clasher.events.model.Arena;
@@ -22,7 +24,6 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
-import org.bukkit.entity.Projectile;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -34,8 +35,11 @@ import org.bukkit.event.block.BlockPlaceEvent;
 import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityExplodeEvent;
 import org.bukkit.event.entity.PlayerDeathEvent;
+import org.bukkit.event.inventory.InventoryOpenEvent;
+import org.bukkit.event.inventory.InventoryType;
 import org.bukkit.event.player.PlayerBucketEmptyEvent;
 import org.bukkit.event.player.PlayerBucketFillEvent;
+import org.bukkit.event.player.PlayerCommandPreprocessEvent;
 import org.bukkit.event.player.PlayerDropItemEvent;
 import org.bukkit.event.player.PlayerMoveEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
@@ -90,6 +94,7 @@ public final class WarmupFfaManager implements Listener {
     private final JavaPlugin plugin;
     private final CombatBorders borders;
     private CombatAttribution combatAttribution = new CombatAttribution();
+    private EssentialsHook essentials;
     private final ArenaManager arenas;
     private final KitManager kits;
     private final DataStore data;
@@ -97,6 +102,11 @@ public final class WarmupFfaManager implements Listener {
     private final EventHudManager hud;
     private CasualDuelManager casualDuels;
     private final Random random = new Random();
+
+    private static final java.util.Set<InventoryType> BLOCKED_CONTAINERS = EnumSet.of(
+            InventoryType.ENDER_CHEST, InventoryType.SHULKER_BOX, InventoryType.CHEST,
+            InventoryType.BARREL, InventoryType.HOPPER, InventoryType.DISPENSER, InventoryType.DROPPER
+    );
 
     private final Map<PitType, CombatBorders.Boundary> pitBorders = new EnumMap<>(PitType.class);
     private final Map<UUID, PitType> fighterPit = new LinkedHashMap<>();
@@ -139,6 +149,14 @@ public final class WarmupFfaManager implements Listener {
         if (combatAttribution != null) {
             this.combatAttribution = combatAttribution;
         }
+    }
+
+    public void setEssentialsHook(EssentialsHook essentials) {
+        this.essentials = essentials;
+    }
+
+    public int streakOf(UUID playerId) {
+        return streaks.getOrDefault(playerId, 0);
     }
 
     public boolean isEnabled() {
@@ -265,6 +283,7 @@ public final class WarmupFfaManager implements Listener {
             return;
         }
         borders.clear(player);
+        hud.clearForPlayer(player);
         streaks.remove(id);
         lastDamager.remove(id);
         PlayerSnapshot snap = snapshots.remove(id);
@@ -272,6 +291,9 @@ public final class WarmupFfaManager implements Listener {
             Location ret = plugin.getConfig().getBoolean("dedicated-server-mode", true) ? events.lobbyLocation() : null;
             snap.restore(player, ret);
             data.removePersistedSnapshot(id);
+            if (essentials != null) essentials.restoreAfterCombat(player, ret, arenas.sharedWorldName());
+        } else if (essentials != null) {
+            essentials.clearTracking(id);
         }
         if (notify) {
             player.sendMessage(FormatUtil.mm(PREFIX + "<green>Returned to Lobby from " + prev.displayName() + ".</green>"));
@@ -378,11 +400,25 @@ public final class WarmupFfaManager implements Listener {
                     if (fp == null || !fp.isOnline() || fp.isDead()) continue;
                     if (!fp.getWorld().getName().equalsIgnoreCase(arenas.sharedWorldName())) continue;
                     CombatBorders.Boundary b = borders.of(fid);
-                    if (b == null) continue;
-                    double out = b.distanceOutside(fp.getLocation().getX(), fp.getLocation().getZ());
-                    if (out > 0.0) {
-                        fp.damage(baseDmg + Math.min(4.0, out * 0.25));
-                        fp.sendActionBar(FormatUtil.mm("<red><bold>⚠ OUTSIDE FFA BORDER! Move back inside!</bold></red>"));
+                    if (b != null) {
+                        double out = b.distanceOutside(fp.getLocation().getX(), fp.getLocation().getZ());
+                        if (out > 0.0) {
+                            fp.damage(baseDmg + Math.min(4.0, out * 0.25));
+                            fp.sendActionBar(FormatUtil.mm("<red><bold>⚠ OUTSIDE FFA BORDER! Move back inside!</bold></red>"));
+                        }
+                    }
+                    PitType pit = fighterPit.get(fid);
+                    if (pit != null) {
+                        hud.updateWarmupFfaSidebar(
+                                fp,
+                                pit.displayName(),
+                                playerCount(pit),
+                                streaks.getOrDefault(fid, 0),
+                                b != null ? (int) Math.round(b.size()) : 0,
+                                pit == PitType.CRYSTAL,
+                                crystalResetRemainingSec,
+                                data.stats(fid)
+                        );
                     }
                 }
             }
@@ -480,6 +516,7 @@ public final class WarmupFfaManager implements Listener {
         }
         borders.show(p, pitBorderFor(type, arena));
         p.setGameMode(GameMode.SURVIVAL);
+        if (essentials != null) essentials.prepareForCombat(p);
         AttributeInstance attr = p.getAttribute(Attribute.MAX_HEALTH);
         p.setHealth(attr != null ? attr.getValue() : 20.0);
         p.setFoodLevel(20);
@@ -555,7 +592,32 @@ public final class WarmupFfaManager implements Listener {
         }, 2L);
     }
 
-    @EventHandler
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFfaCommandPreprocess(PlayerCommandPreprocessEvent event) {
+        Player player = event.getPlayer();
+        if (!fighterPit.containsKey(player.getUniqueId())) return;
+        if (player.hasPermission("clasherevents.admin")) return;
+        if (!plugin.getConfig().getBoolean("security.block-disallowed-commands", true)) return;
+        List<String> allowed = plugin.getConfig().getStringList("security.allowed-commands-during-event");
+        if (!CommandGuard.isCommandAllowed(event.getMessage(), allowed)) {
+            event.setCancelled(true);
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>That command is disabled inside Warmup FFA! Use <yellow>/event leave</yellow> first.</red>"));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFfaContainerOpen(InventoryOpenEvent event) {
+        if (!(event.getPlayer() instanceof Player player)) return;
+        if (!fighterPit.containsKey(player.getUniqueId()) || player.hasPermission("clasherevents.admin")) return;
+        if (event.getInventory().getHolder() instanceof EventMenuHolder) return;
+        if (!plugin.getConfig().getBoolean("security.block-containers-during-event", true)) return;
+        if (BLOCKED_CONTAINERS.contains(event.getInventory().getType())) {
+            event.setCancelled(true);
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>Containers and Ender Chests are locked inside Warmup FFA.</red>"));
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGHEST)
     public void onFfaRespawn(PlayerRespawnEvent event) {
         Player p = event.getPlayer();
         UUID id = p.getUniqueId();

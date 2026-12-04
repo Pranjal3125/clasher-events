@@ -244,4 +244,78 @@ final class TournamentSquadManagerTest {
         var res = mgr.recordMatchWinner(grandFinal.teamA().id());
         assertEquals(TournamentSquadManager.MatchOutcome.TOURNAMENT_CHAMPION, res.outcome());
     }
+
+    @Test
+    void runsFfaSquadsTournamentForDuoTrioAndSquadWithPodiumOrder() {
+        TournamentSquadManager mgr = new TournamentSquadManager();
+        mgr.reset(2, true, TournamentSquadManager.TournamentStyle.FFA);
+        assertTrue(mgr.isFfaStyle());
+        assertEquals("Duo FFA", mgr.formatLabel());
+        assertEquals("Duo", mgr.sizeWord());
+
+        Map<UUID, String> names = new LinkedHashMap<>();
+        for (int i = 0; i < 8; i++) {
+            UUID id = UUID.randomUUID();
+            names.put(id, "Fighter" + (i + 1));
+            mgr.registerPlayer(id, "Fighter" + (i + 1));
+        }
+        int created = mgr.shuffleBalancedTeams(List.copyOf(names.keySet()), names::get, new Random(19));
+        assertEquals(4, created);
+
+        int activeSquads = mgr.startFfaTournament(names.keySet());
+        assertEquals(4, activeSquads);
+        assertEquals(4, mgr.aliveTeamCount());
+        assertNull(mgr.peekNextMatchup(), "FFA tournaments run all squads at once with no sequential bracket queue");
+
+        List<TournamentSquadManager.TournamentTeam> all = mgr.allTeams();
+        // Eliminate squads 0, 1, 2 -> squad 3 must be champion, squad 2 runner-up, squad 1 third place!
+        assertNull(mgr.markFfaTeamEliminated(all.get(0).id()));
+        assertEquals(3, mgr.aliveTeamCount());
+        assertNull(mgr.markFfaTeamEliminated(all.get(1).id()));
+        assertEquals(2, mgr.aliveTeamCount());
+        var champ = mgr.markFfaTeamEliminated(all.get(2).id());
+        assertNotNull(champ);
+        assertEquals(all.get(3).id(), champ.id());
+        assertEquals(all.get(2).id(), mgr.runnerUpTeam().id());
+        assertEquals(all.get(1).id(), mgr.thirdPlaceTeam().id());
+
+        // Verify Trio & Squad labels as well
+        mgr.reset(3, false, TournamentSquadManager.TournamentStyle.FFA);
+        assertEquals("Trio FFA", mgr.formatLabel());
+        mgr.reset(4, false, TournamentSquadManager.TournamentStyle.FFA);
+        assertEquals("Squad FFA", mgr.formatLabel());
+    }
+
+    @Test
+    void peeksUpcomingMatchupAndDetectsPlayersWhoAreUpNext() {
+        TournamentSquadManager mgr = new TournamentSquadManager();
+        mgr.reset(2, true, TournamentSquadManager.TournamentStyle.BRACKET);
+
+        Map<UUID, String> names = new LinkedHashMap<>();
+        for (int i = 0; i < 8; i++) {
+            UUID id = UUID.randomUUID();
+            names.put(id, "P" + (i + 1));
+            mgr.registerPlayer(id, "P" + (i + 1));
+        }
+        mgr.shuffleBalancedTeams(List.copyOf(names.keySet()), names::get, new Random(11));
+        assertEquals(4, mgr.startBracket(names.keySet(), new Random(11)));
+
+        // Launch Match 1 -> Match 2 should be peekable as Up Next without removing it!
+        var match1 = mgr.nextMatchup(new Random(11));
+        assertNotNull(match1);
+        var upNext = mgr.peekNextMatchup();
+        assertNotNull(upNext);
+        assertEquals(1, mgr.upcomingMatchups().size());
+        UUID nextFighter = upNext.teamA().members().get(0);
+        UUID currentFighter = match1.teamA().members().get(0);
+        assertTrue(mgr.isPlayerUpNext(nextFighter));
+        assertFalse(mgr.isPlayerUpNext(currentFighter));
+
+        // Finish Match 1 -> nextMatchup() must return the exact peeked Match 2!
+        mgr.recordMatchWinner(match1.teamA().id());
+        var match2 = mgr.nextMatchup(new Random(11));
+        assertNotNull(match2);
+        assertEquals(upNext.teamA().id(), match2.teamA().id());
+        assertEquals(upNext.teamB().id(), match2.teamB().id());
+    }
 }

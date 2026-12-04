@@ -5,6 +5,7 @@ import network.clasher.events.arena.ArenaManager;
 import network.clasher.events.command.EventCommands;
 import network.clasher.events.gui.EventGui;
 import network.clasher.events.hook.ClasherEventsExpansion;
+import network.clasher.events.hook.EssentialsHook;
 import network.clasher.events.hud.EventHudManager;
 import network.clasher.events.hud.HologramManager;
 import network.clasher.events.hud.LobbyNpcManager;
@@ -71,6 +72,7 @@ public final class ClasherEventsPlugin extends JavaPlugin {
     private EventScheduler scheduler;
     private HologramManager holograms;
     private LobbyNpcManager lobbyNpcs;
+    private EssentialsHook essentialsHook;
 
     @Override
     public void onEnable() {
@@ -89,7 +91,9 @@ public final class ClasherEventsPlugin extends JavaPlugin {
         arenaManager.ensureAllWorldGuardRegions();
 
         ArenaBlockTracker blockTracker = new ArenaBlockTracker();
+        this.essentialsHook = new EssentialsHook(this);
         EventHudManager hud = new EventHudManager(this);
+        hud.setEssentialsHook(essentialsHook);
         this.holograms = new HologramManager(this, arenaManager, dataStore);
         DiscordWebhookNotifier discord = new DiscordWebhookNotifier(this);
 
@@ -100,12 +104,15 @@ public final class ClasherEventsPlugin extends JavaPlugin {
         Bukkit.getScheduler().runTaskTimer(this, borders::tick, 1L, 1L);
         this.eventManager = new EventManager(this, arenaManager, kitManager, dataStore, blockTracker, hud, discord, borders);
         eventManager.setCombatAttribution(attribution);
+        eventManager.setEssentialsHook(essentialsHook);
         eventManager.setHolograms(holograms);
         this.casualDuels = new CasualDuelManager(this, arenaManager, kitManager, dataStore, eventManager, hud, borders);
         casualDuels.setCombatAttribution(attribution);
+        casualDuels.setEssentialsHook(essentialsHook);
         eventManager.setCasualDuels(casualDuels);
         this.warmupFfa = new WarmupFfaManager(this, arenaManager, kitManager, dataStore, eventManager, hud, borders);
         warmupFfa.setCombatAttribution(attribution);
+        warmupFfa.setEssentialsHook(essentialsHook);
         eventManager.setWarmupFfa(warmupFfa);
         casualDuels.setWarmupFfa(warmupFfa);
         warmupFfa.setCasualDuels(casualDuels);
@@ -147,8 +154,13 @@ public final class ClasherEventsPlugin extends JavaPlugin {
                 + kitManager.kitIds().size() + " kits, world: " + arenaManager.sharedWorldName() + ")");
     }
 
+    public EssentialsHook essentialsHook() {
+        return essentialsHook;
+    }
+
     public void reloadAll() {
         reloadConfig();
+        if (essentialsHook != null) essentialsHook.detect();
         if (arenaManager != null) arenaManager.load();
         if (kitManager != null) kitManager.load();
         if (holograms != null) holograms.markNeedsPurge();

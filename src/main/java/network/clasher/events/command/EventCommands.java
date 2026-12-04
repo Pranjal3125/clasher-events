@@ -28,12 +28,13 @@ import java.util.Locale;
  * Command executor and tab-completer for /ce, /event, and /latejoin (v2.0).
  */
 public final class EventCommands implements CommandExecutor, TabCompleter {
+    private static final String PREFIX = "<gold><bold>CLASHER EVENTS</bold></gold> <dark_gray>»</dark_gray> ";
     private static final List<String> EVENT_SUBS = List.of(
-            "join", "leave", "queue", "party", "ffa", "inv", "squad", "bracket", "duel", "accept", "decline", "kiteditor", "modevote", "vote", "cheer", "team", "tc", "points", "stats", "top", "history", "spectate", "help"
+            "menu", "join", "leave", "queue", "party", "ffa", "inv", "squad", "bracket", "duel", "accept", "decline", "kiteditor", "modevote", "vote", "cheer", "team", "tc", "points", "stats", "top", "history", "spectate", "help"
     );
     private static final List<String> CE_SUBS = List.of(
-            "help", "setup", "create", "tournament", "modifiers", "autocam", "ffareset", "voteopen", "start", "skip", "timeskip", "stop", "pause", "resume", "status", "reload",
-            "holograms", "gui", "countdown", "tp", "setlobby", "settournamentlobby", "setwaiting", "clearwaiting", "setspectator", "setwinner", "setcrowd",
+            "gui", "help", "setup", "create", "tournament", "ffatourney", "modifiers", "autocam", "ffareset", "voteopen", "start", "skip", "timeskip", "stop", "pause", "resume", "status", "settings", "arenas", "reload",
+            "holograms", "countdown", "tp", "setlobby", "settournamentlobby", "setwaiting", "clearwaiting", "setspectator", "setwinner", "setcrowd",
             "setspawn", "addspawn", "arena", "kit"
     );
 
@@ -85,8 +86,9 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
             sender.sendMessage(FormatUtil.mm("<red>This command can only be used in-game.</red>"));
             return;
         }
-        String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
+        String sub = args.length == 0 ? "menu" : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
+            case "menu", "hub", "gui" -> gui.openPlayerHub(player);
             case "join" -> events.joinEvent(player);
             case "leave" -> {
                 if (events.warmupFfa() != null && events.warmupFfa().isInFfa(player.getUniqueId())) {
@@ -185,9 +187,13 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                 }
             }
             case "kiteditor", "kit" -> {
-                String kitId = args.length >= 2 ? args[1].toLowerCase(Locale.ROOT)
-                        : (events.selectedKit() != null && !events.selectedKit().isEmpty() ? events.selectedKit() : "nethpot");
-                gui.openKitLayoutEditor(player, kitId);
+                if (args.length >= 2) {
+                    gui.openKitLayoutEditor(player, args[1].toLowerCase(Locale.ROOT));
+                } else if ((events.isEventOpen() || events.isEventRunning()) && events.selectedKit() != null && !events.selectedKit().isEmpty()) {
+                    gui.openKitLayoutEditor(player, events.selectedKit());
+                } else {
+                    gui.openKitEditorSelectorGui(player);
+                }
             }
             case "points" -> player.sendMessage(FormatUtil.mm("<gold>Audience points:</gold> <yellow>" + events.data().audiencePoints(player.getUniqueId()) + "</yellow>"));
             case "stats", "profile" -> {
@@ -237,6 +243,10 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                 gui.openLeaderboardGui(player, cat);
             }
             case "history" -> {
+                if (args.length < 2 || !args[1].equalsIgnoreCase("text")) {
+                    gui.openMatchHistoryGui(player);
+                    return;
+                }
                 List<DataStore.MatchSummary> recent = events.data().recentMatches(10);
                 player.sendMessage(FormatUtil.mm("<gold><bold>Recent Event Matches</bold></gold>"));
                 if (recent.isEmpty()) {
@@ -244,29 +254,31 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                 } else {
                     for (DataStore.MatchSummary m : recent) {
                         player.sendMessage(FormatUtil.mm("<gold>#" + m.id() + "</gold> <white>" + FormatUtil.escape(m.mode())
-                                + "</white> <dark_gray>|</dark_gray> <gray>Winner:</gray> <green>" + FormatUtil.escape(m.winner())
-                                + "</green> <dark_gray>|</dark_gray> <gray>MVP:</gray> <yellow>" + FormatUtil.escape(m.mvp())
-                                + " (" + m.mvpKills() + ")</yellow> <dark_gray>|</dark_gray> <gray>" + FormatUtil.formatDuration(m.durationSeconds()) + "</gray>"));
+                                + "</white> <dark_gray>│</dark_gray> <gray>Winner:</gray> <green>" + FormatUtil.escape(m.winner())
+                                + "</green> <dark_gray>│</dark_gray> <gray>MVP:</gray> <yellow>" + FormatUtil.escape(m.mvp())
+                                + " (" + m.mvpKills() + ")</yellow> <dark_gray>│</dark_gray> <gray>" + FormatUtil.formatDuration(m.durationSeconds()) + "</gray>"));
                     }
                 }
             }
             case "spectate" -> events.spectateEvent(player);
             default -> {
-                player.sendMessage(FormatUtil.mm("<gold><bold>Clasher Events v2.6 Commands</bold></gold>"));
-                player.sendMessage(FormatUtil.mm("<yellow>/event join</yellow> <dark_gray>|</dark_gray> <yellow>/event leave</yellow> <dark_gray>|</dark_gray> <yellow>/event queue [kit|leave]</yellow> <dark_gray>|</dark_gray> <yellow>/event ffa [leave]</yellow>"));
-                player.sendMessage(FormatUtil.mm("<yellow>/event duel <player> [kit]</yellow> <dark_gray>|</dark_gray> <yellow>/event party [invite|accept|duel|split|leave]</yellow>"));
-                player.sendMessage(FormatUtil.mm("<yellow>/event squad [invite|accept|decline|leave|kick|name|list]</yellow> <dark_gray>|</dark_gray> <yellow>/event bracket</yellow>"));
-                player.sendMessage(FormatUtil.mm("<yellow>/event vote</yellow> <dark_gray>|</dark_gray> <yellow>/event modevote</yellow> <dark_gray>|</dark_gray> <yellow>/event kiteditor [kit]</yellow>"));
-                player.sendMessage(FormatUtil.mm("<yellow>/event team</yellow> <dark_gray>|</dark_gray> <yellow>/event tc <msg></yellow> <dark_gray>|</dark_gray> <yellow>/event spectate</yellow> <dark_gray>|</dark_gray> <yellow>/event stats | top | history</yellow>"));
+                String ver = plugin.getPluginMeta().getVersion();
+                player.sendMessage(FormatUtil.mm("<dark_gray><st>--------------------------------------</st></dark_gray>"));
+                player.sendMessage(FormatUtil.mm("  <gold><bold>✦ CLASHER EVENTS v" + FormatUtil.escape(ver) + " — PLAYER GUIDE ✦</bold></gold>"));
+                player.sendMessage(FormatUtil.mm("  <yellow>/event</yellow> <gray>— Open Player Event Hub GUI</gray>"));
+                player.sendMessage(FormatUtil.mm("  <yellow>/event join</yellow> <dark_gray>│</dark_gray> <yellow>/event leave</yellow> <dark_gray>│</dark_gray> <yellow>/event spectate</yellow>"));
+                player.sendMessage(FormatUtil.mm("  <yellow>/event queue [kit]</yellow> <dark_gray>│</dark_gray> <yellow>/event ffa [sword|crystal]</yellow> <dark_gray>│</dark_gray> <yellow>/event duel <player></yellow>"));
+                player.sendMessage(FormatUtil.mm("  <yellow>/event party</yellow> <dark_gray>│</dark_gray> <yellow>/event squad</yellow> <dark_gray>│</dark_gray> <yellow>/event bracket</yellow> <gray>(Live & Up Next!)</gray>"));
+                player.sendMessage(FormatUtil.mm("  <yellow>/event kiteditor</yellow> <dark_gray>│</dark_gray> <yellow>/event vote</yellow> <dark_gray>│</dark_gray> <yellow>/event stats</yellow> <dark_gray>│</dark_gray> <yellow>/event top</yellow> <dark_gray>│</dark_gray> <yellow>/event history</yellow>"));
+                player.sendMessage(FormatUtil.mm("<dark_gray><st>--------------------------------------</st></dark_gray>"));
             }
         }
     }
 
     private void handlePlayerParty(Player player, String[] args) {
         if (events.casualDuels() == null) return;
-        if (args.length < 2) {
-            events.casualDuels().partyList(player);
-            player.sendMessage(FormatUtil.mm("<gray>Commands:</gray> <yellow>/event party invite <p> | accept | leave | kick <p> | disband | duel <p> [kit] | split [kit]</yellow>"));
+        if (args.length < 2 || args[1].equalsIgnoreCase("gui")) {
+            gui.openPartyGui(player);
             return;
         }
         String action = args[1].toLowerCase(Locale.ROOT);
@@ -330,16 +342,32 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
             sender.sendMessage(FormatUtil.mm("<red>No permission.</red>"));
             return;
         }
-        String sub = args.length == 0 ? "help" : args[0].toLowerCase(Locale.ROOT);
+        String sub = args.length == 0 ? (sender instanceof Player ? "gui" : "help") : args[0].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "help" -> {
-                sender.sendMessage(FormatUtil.mm("<gold><bold>Clasher Events v2.7 Admin Commands</bold></gold>"));
-                sender.sendMessage(FormatUtil.mm("<yellow>/ce setup [refresh|arenas|<arena>|lock|unlock|locked]</yellow> <dark_gray>-</dark_gray> <gray>Setup/refresh hubs & arenas while protecting locked custom builds!</gray>"));
-                sender.sendMessage(FormatUtil.mm("<yellow>/ce gui</yellow> <dark_gray>|</dark_gray> <yellow>/ce create <mode> [kit] [1v1|2v2|3v3|4v4]</yellow> <dark_gray>|</dark_gray> <yellow>/ce modifiers</yellow> <dark_gray>|</dark_gray> <yellow>/ce autocam</yellow>"));
-                sender.sendMessage(FormatUtil.mm("<yellow>/ce tournament [gui|teams|shuffle|pair|disband|lock|unlock|bo3|parallel|kitvote]</yellow>"));
-                sender.sendMessage(FormatUtil.mm("<yellow>/ce voteopen [sec]</yellow> <dark_gray>|</dark_gray> <yellow>/ce start</yellow> <dark_gray>|</dark_gray> <yellow>/ce skip [sec|now]</yellow> <dark_gray>|</dark_gray> <yellow>/ce stop|pause|resume|reload|holograms</yellow>"));
-                sender.sendMessage(FormatUtil.mm("<yellow>/ce tp <lobby|tournament-lobby|winner|crowd|arena|duel-arena> [phase]</yellow>"));
-                sender.sendMessage(FormatUtil.mm("<yellow>/ce arena list|tp|paste|pasteall|reset|info|validate</yellow> <dark_gray>|</dark_gray> <yellow>/ce kit list|save|refresh-defaults|give|preview</yellow>"));
+                String ver = plugin.getPluginMeta().getVersion();
+                sender.sendMessage(FormatUtil.mm("<dark_gray><st>-----------------------------------------</st></dark_gray>"));
+                sender.sendMessage(FormatUtil.mm("  <gold><bold>✦ CLASHER EVENTS v" + FormatUtil.escape(ver) + " — ADMIN COMMANDS ✦</bold></gold>"));
+                sender.sendMessage(FormatUtil.mm("  <yellow>/ce</yellow> <gray>or</gray> <yellow>/ce gui</yellow> <dark_gray>—</dark_gray> <white>Open Modular Admin Control Hub</white>"));
+                sender.sendMessage(FormatUtil.mm("  <yellow>/ce create <mode> [kit]</yellow> <dark_gray>│</dark_gray> <yellow>/ce create tournament [bracket|ffa] [kit] [solo|duo|trio|squad|1v1-4v4]</yellow>"));
+                sender.sendMessage(FormatUtil.mm("  <yellow>/ce create ffa-tournament [kit] [solo|duo|trio|squad]</yellow> <dark_gray>│</dark_gray> <yellow>/ce ffatourney</yellow>"));
+                sender.sendMessage(FormatUtil.mm("  <yellow>/ce tournament [gui|bracket|ffa|teams|shuffle|pair|disband|lock|unlock|bo3|parallel|autofill|kitvote]</yellow>"));
+                sender.sendMessage(FormatUtil.mm("  <yellow>/ce voteopen [sec]</yellow> <dark_gray>│</dark_gray> <yellow>/ce start</yellow> <dark_gray>│</dark_gray> <yellow>/ce skip [sec|now]</yellow> <dark_gray>│</dark_gray> <yellow>/ce pause|resume|stop</yellow>"));
+                sender.sendMessage(FormatUtil.mm("  <yellow>/ce modifiers</yellow> <dark_gray>│</dark_gray> <yellow>/ce arenas</yellow> <dark_gray>│</dark_gray> <yellow>/ce settings</yellow> <dark_gray>│</dark_gray> <yellow>/ce setup [refresh|arenas|lock|unlock]</yellow>"));
+                sender.sendMessage(FormatUtil.mm("  <yellow>/ce tp <lobby|tournament-lobby|winner|arena> [phase]</yellow> <dark_gray>│</dark_gray> <yellow>/ce reload</yellow> <dark_gray>│</dark_gray> <yellow>/ce holograms</yellow>"));
+                sender.sendMessage(FormatUtil.mm("<dark_gray><st>-----------------------------------------</st></dark_gray>"));
+            }
+            case "ffatourney", "ffatournament" -> {
+                if (sender instanceof Player admin) gui.openAdminFfaTourneyGui(admin);
+                else sender.sendMessage(FormatUtil.mm("<red>Players only — use /ce create ffa-tournament <kit> <solo|duo|trio|squad>.</red>"));
+            }
+            case "arenas" -> {
+                if (sender instanceof Player admin) gui.openAdminArenasGui(admin);
+                else sender.sendMessage(FormatUtil.mm("<gold>Arenas:</gold> <white>" + String.join(", ", arenas.arenaIds()) + "</white>"));
+            }
+            case "settings" -> {
+                if (sender instanceof Player admin) gui.openAdminSettingsGui(admin);
+                else sender.sendMessage(FormatUtil.mm("<red>Players only.</red>"));
             }
             case "holograms", "holo", "npcs" -> {
                 plugin.refreshHolograms();
@@ -373,16 +401,29 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
             case "setup" -> handleAdminSetup(sender, args);
             case "create" -> {
                 if (args.length < 2) {
-                    sender.sendMessage(FormatUtil.mm("<red>Usage:</red> <yellow>/ce create <mode> [kit] [1v1|2v2|3v3|4v4]</yellow>"));
-                } else if (args[1].equalsIgnoreCase("tournament") || args[1].equalsIgnoreCase("tourney")) {
+                    sender.sendMessage(FormatUtil.mm(PREFIX + "<red>Usage:</red> <yellow>/ce create <mode|tournament|ffa-tournament> [kit] [solo|duo|trio|squad|1v1-4v4]</yellow>"));
+                } else if (args[1].equalsIgnoreCase("tournament") || args[1].equalsIgnoreCase("tourney")
+                        || args[1].equalsIgnoreCase("ffa-tournament") || args[1].equalsIgnoreCase("ffatournament")
+                        || args[1].equalsIgnoreCase("ffa-tourney")) {
                     String kitArg = null;
                     Integer sizeArg = null;
+                    TournamentSquadManager.TournamentStyle styleArg = (args[1].toLowerCase(Locale.ROOT).startsWith("ffa"))
+                            ? TournamentSquadManager.TournamentStyle.FFA : null;
                     for (int i = 2; i < args.length; i++) {
-                        int parsedSize = TournamentSquadManager.parseTeamSize(args[i], -1);
+                        String tok = args[i];
+                        if (styleArg == null && (tok.equalsIgnoreCase("ffa") || tok.equalsIgnoreCase("br") || tok.equalsIgnoreCase("royale"))) {
+                            styleArg = TournamentSquadManager.TournamentStyle.FFA;
+                            continue;
+                        }
+                        if (styleArg == null && tok.equalsIgnoreCase("bracket")) {
+                            styleArg = TournamentSquadManager.TournamentStyle.BRACKET;
+                            continue;
+                        }
+                        int parsedSize = TournamentSquadManager.parseTeamSize(tok, -1);
                         if (parsedSize != -1 && sizeArg == null) sizeArg = parsedSize;
-                        else if (kitArg == null) kitArg = args[i];
+                        else if (kitArg == null) kitArg = tok;
                     }
-                    events.createEvent("tournament", kitArg, sizeArg);
+                    events.createEvent("tournament", kitArg, sizeArg, styleArg);
                 } else {
                     events.createEvent(args[1], args.length >= 3 ? args[2] : null);
                 }
@@ -589,6 +630,15 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
         }
         String action = args[1].toLowerCase(Locale.ROOT);
         switch (action) {
+            case "bracket" -> {
+                if (sender instanceof Player admin) gui.openAdminBracketTourneyGui(admin);
+                else events.showSquadList(sender);
+            }
+            case "ffa" -> {
+                if (sender instanceof Player admin) gui.openAdminFfaTourneyGui(admin);
+                else events.showSquadList(sender);
+            }
+            case "autofill" -> events.adminToggleAutoFillSolos(sender);
             case "teams", "list" -> events.showSquadList(sender);
             case "shuffle" -> events.adminShuffleSquads(sender);
             case "pair" -> {
@@ -681,7 +731,7 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
             }
             case "refresh-defaults", "refresh" -> {
                 int refreshed = plugin.refreshBundledKits();
-                sender.sendMessage(FormatUtil.mm("<green>Refreshed <gold>" + refreshed + "</gold> default v2.3 competitive PvP kits (with offhand shields/totems & full potions)!</green>"));
+                sender.sendMessage(FormatUtil.mm(PREFIX + "<green>Refreshed <gold>" + refreshed + "</gold> default competitive PvP kits (with offhand shields/totems & full potions)!</green>"));
             }
             case "save" -> {
                 if (!(sender instanceof Player admin)) {
@@ -787,18 +837,23 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                 options.addAll(List.of("tournament-lobby", "lobby", "winner-podium"));
                 options.addAll(arenas.arenaIds());
             }
-            else if (args.length == 2 && args[0].equalsIgnoreCase("create")) options.addAll(EventMode.allIds());
-            else if (args.length == 3 && args[0].equalsIgnoreCase("create")
-                    && EventMode.fromInput(args[1]).map(EventMode::supportsKitSelection).orElse(false)) {
-                options.addAll(kits.kitIds());
-                if (args[1].equalsIgnoreCase("tournament")) options.addAll(List.of("1v1", "2v2", "3v3", "4v4"));
+            else if (args.length == 2 && args[0].equalsIgnoreCase("create")) {
+                options.addAll(EventMode.allIds());
+                options.add("ffa-tournament");
             }
-            else if (args.length == 4 && args[0].equalsIgnoreCase("create") && args[1].equalsIgnoreCase("tournament")) {
-                options.addAll(List.of("1v1", "2v2", "3v3", "4v4"));
+            else if (args.length == 3 && args[0].equalsIgnoreCase("create")
+                    && (args[1].equalsIgnoreCase("ffa-tournament") || EventMode.fromInput(args[1]).map(EventMode::supportsKitSelection).orElse(false))) {
+                options.addAll(kits.kitIds());
+                if (args[1].equalsIgnoreCase("tournament")) options.addAll(List.of("bracket", "ffa", "1v1", "2v2", "3v3", "4v4", "solo", "duo", "trio", "squad"));
+                else if (args[1].equalsIgnoreCase("ffa-tournament")) options.addAll(List.of("solo", "duo", "trio", "squad", "2v2", "3v3", "4v4"));
+            }
+            else if (args.length >= 4 && args[0].equalsIgnoreCase("create")
+                    && (args[1].equalsIgnoreCase("tournament") || args[1].equalsIgnoreCase("ffa-tournament"))) {
+                options.addAll(List.of("1v1", "2v2", "3v3", "4v4", "solo", "duo", "trio", "squad"));
                 options.addAll(kits.kitIds());
             }
             else if (args.length == 2 && List.of("tournament", "tourney").contains(args[0].toLowerCase(Locale.ROOT))) {
-                options.addAll(List.of("gui", "teams", "shuffle", "pair", "disband", "lock", "unlock", "bo3", "parallel", "kitvote"));
+                options.addAll(List.of("gui", "bracket", "ffa", "teams", "shuffle", "pair", "disband", "lock", "unlock", "bo3", "parallel", "autofill", "kitvote"));
             }
             else if (args.length == 2 && List.of("modifiers", "mutators").contains(args[0].toLowerCase(Locale.ROOT))) {
                 options.addAll(List.of("gui", "clear"));

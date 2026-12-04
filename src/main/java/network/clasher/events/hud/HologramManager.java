@@ -153,7 +153,7 @@ public final class HologramManager implements Listener {
         if (world.isChunkLoaded(tx >> 4, tz >> 4) && !world.getBlockAt(tx, ty + 1, tz).getType().isAir()) {
             String banner = tourneyBannerMini != null ? tourneyBannerMini
                     : "<gold><bold>⚔ GRAND TOURNAMENT HALL ⚔</bold></gold>\n"
-                    + "<gray>Official 1v1 • 2v2 • 3v3 • 4v4 Esports Arena</gray>\n\n"
+                    + "<gray>1v1–4v4 Bracket • Solo / Duo / Trio / Squad FFA</gray>\n\n"
                     + "<yellow>Status:</yellow> <gray>Awaiting next tournament</gray>\n"
                     + "<aqua>" + FormatUtil.escape(ip) + "</aqua>";
             upsertText(world, new Location(world, tx + 0.5, ty + 7.2, tz - 6.5), "tourney_banner", banner, 260);
