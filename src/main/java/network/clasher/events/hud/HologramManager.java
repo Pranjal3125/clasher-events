@@ -107,10 +107,9 @@ public final class HologramManager implements Listener {
         }
 
         String ip = plugin.getConfig().getString("branding.server-ip", "play.clashernetwork.fun");
-        int totalArenas = arenas.arenaIds().size();
 
         // ---------------------------------------------------------------------
-        // 1. Imperial Sky Citadel Main Lobby (-400, 100, 0)
+        // 1. Celestial Sakura Imperial Palace Main Lobby (-400, 100, 0)
         // ---------------------------------------------------------------------
         int lx = ArenaManager.LOBBY_ORIGIN_X;
         int ly = ArenaManager.LOBBY_ORIGIN_Y;
@@ -118,24 +117,24 @@ public final class HologramManager implements Listener {
 
         if (world.isChunkLoaded(lx >> 4, lz >> 4) && !world.getBlockAt(lx, ly + 1, lz).getType().isAir()) {
             String welcome = "<gradient:#FFD700:#FF8C00><bold>✦ CLASHER EVENTS ✦</bold></gradient>\n"
-                    + "<gray>Competitive PvP • <white>" + totalArenas + " Pro Arenas</white> • Zero Lag</gray>\n"
+                    + "<gray>Competitive PvP • Tournaments • 1v1 Duels</gray>\n"
                     + "<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>\n"
                     + "<yellow><bold>STATUS</bold></yellow> <dark_gray>»</dark_gray> "
                     + (activeModeSummary != null ? activeModeSummary : "<gray>Waiting for next event</gray>") + "\n"
                     + "<green>Click the <gold><bold>Hero Statues</bold></gold> below or type <yellow><bold>/event</bold></yellow>!</green>\n"
                     + "<gradient:#38BDF8:#A855F7><bold>" + FormatUtil.escape(ip) + "</bold></gradient>";
-            upsertText(world, new Location(world, lx + 0.5, ly + 8.4, lz - 13.5), "lobby_welcome", welcome, 280, 1.36f, BG_MARQUEE);
-            upsertIcon(world, new Location(world, lx + 0.5, ly + 11.7, lz - 13.5), "lobby_welcome", Material.NETHER_STAR, 1.45f, true);
+            upsertText(world, new Location(world, lx + 0.5, ly + 8.6, lz - 14.5), "lobby_welcome", welcome, 280, 1.36f, BG_MARQUEE);
+            upsertIcon(world, new Location(world, lx + 0.5, ly + 11.9, lz - 14.5), "lobby_welcome", Material.NETHER_STAR, 1.45f, true);
 
-            upsertText(world, new Location(world, lx - 15.5, ly + 4.8, lz - 1.5), "lobby_top_elo",
+            upsertText(world, new Location(world, lx - 16.5, ly + 4.9, lz - 0.5), "lobby_top_elo",
                     buildLeaderboardText("<gradient:#FFD700:#FFA500><bold>🏆 TOP 5 ELO</bold></gradient>", data.topElo(5), true, "Elo"),
                     250, 1.12f, BG_GLASS);
-            upsertIcon(world, new Location(world, lx - 15.5, ly + 8.0, lz - 1.5), "lobby_top_elo", Material.TOTEM_OF_UNDYING, 1.25f, true);
+            upsertIcon(world, new Location(world, lx - 16.5, ly + 8.1, lz - 0.5), "lobby_top_elo", Material.TOTEM_OF_UNDYING, 1.25f, true);
 
-            upsertText(world, new Location(world, lx + 16.5, ly + 4.8, lz - 1.5), "lobby_top_wins",
+            upsertText(world, new Location(world, lx + 17.5, ly + 4.9, lz - 0.5), "lobby_top_wins",
                     buildLeaderboardText("<gradient:#38BDF8:#22D3EE><bold>⚔ TOP 5 WINS</bold></gradient>", data.topWins(5), false, "Wins"),
                     250, 1.12f, BG_GLASS);
-            upsertIcon(world, new Location(world, lx + 16.5, ly + 8.0, lz - 1.5), "lobby_top_wins", Material.DIAMOND_SWORD, 1.25f, true);
+            upsertIcon(world, new Location(world, lx + 17.5, ly + 8.1, lz - 0.5), "lobby_top_wins", Material.DIAMOND_SWORD, 1.25f, true);
 
             String pkStart = "<gradient:#4ADE80:#22D3EE><bold>🏃 SKY PARKOUR START</bold></gradient>\n"
                     + "<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>\n"
@@ -192,16 +191,16 @@ public final class HologramManager implements Listener {
                     + "<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>\n"
                     + "<yellow>Status:</yellow> <gray>Awaiting next championship</gray>\n"
                     + "<gradient:#38BDF8:#A855F7><bold>" + FormatUtil.escape(ip) + "</bold></gradient>";
-            upsertText(world, new Location(world, tx + 0.5, ty + 7.6, tz - 11.5), "tourney_banner", banner, 280, 1.32f, BG_MARQUEE);
-            upsertIcon(world, new Location(world, tx + 0.5, ty + 10.9, tz - 11.5), "tourney_banner", Material.NETHER_STAR, 1.40f, true);
+            upsertText(world, new Location(world, tx + 0.5, ty + 8.0, tz - 12.5), "tourney_banner", banner, 280, 1.32f, BG_MARQUEE);
+            upsertIcon(world, new Location(world, tx + 0.5, ty + 11.3, tz - 12.5), "tourney_banner", Material.NETHER_STAR, 1.40f, true);
 
             String squads = tourneySquadsMini != null ? tourneySquadsMini
                     : "<gradient:#38BDF8:#22D3EE><bold>👥 REGISTERED SQUADS</bold></gradient>\n"
                     + "<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>\n"
                     + "<gray>No tournament squads registered yet!</gray>\n"
                     + "<yellow>Join with <green><bold>/event join</bold></green></yellow>";
-            upsertText(world, new Location(world, tx - 11.5, ty + 5.2, tz - 8.5), "tourney_squads", squads, 260, 1.12f, BG_GLASS);
-            upsertIcon(world, new Location(world, tx - 11.5, ty + 8.3, tz - 8.5), "tourney_squads", Material.GOLDEN_HELMET, 1.20f, true);
+            upsertText(world, new Location(world, tx - 12.5, ty + 5.2, tz - 9.5), "tourney_squads", squads, 260, 1.12f, BG_GLASS);
+            upsertIcon(world, new Location(world, tx - 12.5, ty + 8.3, tz - 9.5), "tourney_squads", Material.GOLDEN_HELMET, 1.20f, true);
 
             String bracket = tourneyBracketMini != null ? tourneyBracketMini
                     : "<gradient:#FFD700:#F59E0B><bold>🏆 BRACKET & UP-NEXT GUIDE</bold></gradient>\n"
@@ -210,8 +209,8 @@ public final class HologramManager implements Listener {
                     + "<yellow>/event squad name <name></yellow> <gray>— Rename squad</gray>\n"
                     + "<yellow>/event bracket</yellow> <gray>— Live Fight & Up Next</gray>\n"
                     + "<green>Right-click your hotbar items!</green>";
-            upsertText(world, new Location(world, tx + 12.5, ty + 5.2, tz - 8.5), "tourney_bracket", bracket, 260, 1.12f, BG_GLASS);
-            upsertIcon(world, new Location(world, tx + 12.5, ty + 8.3, tz - 8.5), "tourney_bracket", Material.NETHERITE_SWORD, 1.20f, true);
+            upsertText(world, new Location(world, tx + 13.5, ty + 5.2, tz - 9.5), "tourney_bracket", bracket, 260, 1.12f, BG_GLASS);
+            upsertIcon(world, new Location(world, tx + 13.5, ty + 8.3, tz - 9.5), "tourney_bracket", Material.NETHERITE_SWORD, 1.20f, true);
         }
     }
 
@@ -378,10 +377,10 @@ public final class HologramManager implements Listener {
         int tx = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_X, tz = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Z;
 
         int[][] points = {
-                {lx, lz}, {lx, lz - 14}, {lx - 16, lz - 2}, {lx + 17, lz - 2}, {lx + 22, lz - 18}, {lx + 11, lz - 37},
-                {lx - 10, lz - 4}, {lx + 11, lz - 4}, // Legacy v2.8 chunks for clean purge
+                {lx, lz}, {lx, lz - 15}, {lx - 17, lz - 1}, {lx + 18, lz - 1}, {lx + 22, lz - 18}, {lx + 11, lz - 37},
+                {lx - 10, lz - 4}, {lx + 11, lz - 4}, {lx - 16, lz - 2}, {lx + 17, lz - 2},
                 {wx, wz}, {wx, wz - 6}, {wx - 8, wz - 6}, {wx + 9, wz - 6},
-                {tx, tz}, {tx, tz - 12}, {tx - 12, tz - 9}, {tx + 13, tz - 9},
+                {tx, tz}, {tx, tz - 13}, {tx - 13, tz - 10}, {tx + 14, tz - 10},
                 {tx, tz - 7}, {tx - 11, tz - 5}, {tx + 12, tz - 5}
         };
         for (int[] p : points) {

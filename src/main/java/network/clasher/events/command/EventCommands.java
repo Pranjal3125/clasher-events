@@ -454,8 +454,8 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
             }
             case "tp" -> {
                 if (!(sender instanceof Player admin)) sender.sendMessage(FormatUtil.mm("<red>Players only.</red>"));
-                else if (args.length >= 2) arenas.teleportAdminToArena(admin, args[1], args.length >= 3 ? args[2] : null);
-                else sender.sendMessage(FormatUtil.mm("<red>Usage:</red> <yellow>/ce tp <lobby|winner|crowd|arena> [waiting|audience|wave1|final]</yellow>"));
+                else if (args.length < 2 || args[1].equalsIgnoreCase("gui")) gui.openAdminArenaTpGui(admin);
+                else arenas.teleportAdminToArena(admin, args[1], args.length >= 3 ? args[2] : null);
             }
             case "stop" -> events.stopEvent("Event stopped by admin");
             case "pause" -> {

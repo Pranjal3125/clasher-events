@@ -224,7 +224,7 @@ public final class LobbyNpcManager implements Listener {
             case SPECTATE -> "<gradient:#FFD700:#F59E0B><bold>👁 SPECTATE LIVE 👁</bold></gradient>\n<white>" + FormatUtil.escape(modeLabel)
                     + " <dark_gray>•</dark_gray> <red>LIVE</red></white>\n<aqua><bold>▶ CLICK TO WATCH</bold></aqua>";
             case VOTE -> "<gradient:#38BDF8:#A855F7><bold>🗳 VOTE NEXT EVENT</bold></gradient>\n<aqua><bold>▶ CLICK TO VOTE</bold></aqua>";
-            case IDLE -> "<gradient:#FFD700:#FF8C00><bold>✦ CLASHER EVENTS ✦</bold></gradient>\n<gray>Player Hub • 51 Pro Arenas</gray>\n<green><bold>▶ CLICK FOR MENU</bold></green>";
+            case IDLE -> "<gradient:#FFD700:#FF8C00><bold>✦ CLASHER EVENTS ✦</bold></gradient>\n<gray>Events • Duels • Tournaments</gray>\n<green><bold>▶ CLICK FOR MENU</bold></green>";
         };
     }
 

@@ -4375,9 +4375,9 @@ public final class EventManager implements Listener {
             Location waitLoc = activeWaitingLocation();
             if (waitLoc != null && waitLoc.getWorld() != null) {
                 boolean perArena = isUsingPerArenaWaiting();
-                double maxHoriz = perArena ? 24.0 : 64.0;
+                double maxHoriz = perArena ? 24.0 : 68.0;
                 double minY = perArena ? waitLoc.getY() - 5.0 : waitLoc.getY() - 12.0;
-                double maxY = perArena ? waitLoc.getY() + 16.0 : waitLoc.getY() + 48.0;
+                double maxY = perArena ? waitLoc.getY() + 16.0 : waitLoc.getY() + 52.0;
                 boolean wrongWorld = !player.getWorld().equals(waitLoc.getWorld());
                 double dx = to.getX() - waitLoc.getX();
                 double dz = to.getZ() - waitLoc.getZ();

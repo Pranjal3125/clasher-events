@@ -235,13 +235,13 @@ final class SpongeSchematicPasterTest {
         File resourcesDir = new File("src/main/resources");
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(new File(resourcesDir, "config.yml"));
 
-        // 1. Flagship Imperial PvP Citadel Main Lobby (124x64x124)
+        // 1. Celestial Sakura Imperial Palace Main Lobby (132x68x132)
         File lobbyFile = new File(new File(resourcesDir, "schematics"), "lobby.schem");
         assertTrue(lobbyFile.isFile(), "lobby.schem must exist");
         SpongeSchematicPaster.ParsedSchematic lobby = SpongeSchematicPaster.parse(lobbyFile);
-        assertTrue(lobby.width() >= 124 && lobby.height() >= 64 && lobby.length() >= 124, "Flagship Lobby dimensions");
-        assertTrue(lobby.offsetY() < 0, "Imperial Citadel Lobby must include floating island rock underside");
-        assertTrue(lobby.nonAirBlockCount() > 50_000, "Flagship Lobby must have rich multi-layer architecture");
+        assertTrue(lobby.width() >= 132 && lobby.height() >= 68 && lobby.length() >= 132, "Flagship Lobby dimensions");
+        assertTrue(lobby.offsetY() < 0, "Sakura Imperial Palace Lobby must include floating rock underside");
+        assertTrue(lobby.nonAirBlockCount() > 75_000, "Flagship Lobby must have rich multi-layer architecture");
         assertAllPaletteMaterialsValid("lobby", lobby);
 
         assertSpawnClearance("config.locations.lobby", lobby,
@@ -292,13 +292,13 @@ final class SpongeSchematicPasterTest {
                 ArenaManager.WINNER_ORIGIN_X, ArenaManager.WINNER_ORIGIN_Y, ArenaManager.WINNER_ORIGIN_Z,
                 cfg.getDouble("locations.winner-crowd.x"), cfg.getDouble("locations.winner-crowd.y"), cfg.getDouble("locations.winner-crowd.z"));
 
-        // 3. Grand Esports Tournament Hall (116x56x116)
+        // 3. Colosseum of Champions Esports Tournament Stadium (128x62x128)
         File tourneyFile = new File(new File(resourcesDir, "schematics"), "tournament-lobby.schem");
         assertTrue(tourneyFile.isFile(), "tournament-lobby.schem must exist");
         SpongeSchematicPaster.ParsedSchematic tourney = SpongeSchematicPaster.parse(tourneyFile);
-        assertTrue(tourney.width() >= 116 && tourney.height() >= 56 && tourney.length() >= 116, "Tournament Hall dimensions");
+        assertTrue(tourney.width() >= 128 && tourney.height() >= 62 && tourney.length() >= 128, "Tournament Hall dimensions");
         assertTrue(tourney.offsetY() < 0, "Tournament Hall must include floating island underside");
-        assertTrue(tourney.nonAirBlockCount() > 35_000, "Tournament Hall must have rich esports stadium architecture");
+        assertTrue(tourney.nonAirBlockCount() > 60_000, "Tournament Stadium must have rich multi-tier architecture");
         assertAllPaletteMaterialsValid("tournament-lobby", tourney);
 
         assertSpawnClearance("config.locations.tournament-lobby", tourney,

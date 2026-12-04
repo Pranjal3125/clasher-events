@@ -96,6 +96,7 @@ public final class EventGui implements Listener {
     public void openAdminFfaTourneyGui(Player admin) { adminPanel.openFfaTourneyGui(admin); }
     public void openAdminMatchControlsGui(Player admin) { adminPanel.openMatchControlsGui(admin); }
     public void openAdminArenasGui(Player admin) { adminPanel.openArenasSetupGui(admin); }
+    public void openAdminArenaTpGui(Player admin) { adminPanel.openArenaTpGui(admin); }
     public void openAdminSettingsGui(Player admin) { adminPanel.openSettingsGui(admin); }
     public void openEventModifiersGui(Player admin) { adminPanel.openEventModifiersGui(admin); }
     public void openCountdownGui(Player admin) { adminPanel.openCountdownGui(admin); }
@@ -506,7 +507,7 @@ public final class EventGui implements Listener {
                     "<yellow><bold>" + km.displayName() + "</bold></yellow>",
                     List.of(
                             "<gray>Opponent:</gray> <white>" + FormatUtil.escape(target.getName()) + "</white>",
-                            "<gray>Free Duel Arenas:</gray> " + (freeSlots > 0 ? "<green>" + freeSlots + "/8 Ready</green>" : "<red>Full</red>"),
+                            "<gray>Duel Status:</gray> " + (freeSlots > 0 ? "<green>Open & Ready</green>" : "<red>Currently Busy</red>"),
                             "",
                             freeSlots > 0 ? "<green>▶ Click to send duel invite!</green>" : "<red>All duel arenas busy</red>"
                     ),
@@ -538,7 +539,7 @@ public final class EventGui implements Listener {
                     (inThis ? "<green><bold>✔ " : "<yellow><bold>") + km.displayName() + (inThis ? " (QUEUED)</bold></green>" : "</bold></yellow>"),
                     List.of(
                             "<gray>In Queue:</gray> <aqua><bold>" + qCount + "</bold></aqua>",
-                            "<gray>Free Duel Arenas:</gray> <green>" + freeSlots + "/8</green>",
+                            "<gray>Matchmaking:</gray> " + (freeSlots > 0 ? "<green>Instant Match</green>" : "<yellow>Queue Open</yellow>"),
                             "",
                             inThis ? "<red>▶ Click to leave queue</red>" : "<green>▶ Click to join 1v1 Queue!</green>"
                     ),

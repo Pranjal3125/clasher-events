@@ -150,6 +150,22 @@ final class AdminGuiPanel {
         if (active && events.eventMode() == EventMode.TOURNAMENT && events.squads().isFfaStyle()) EventGui.setGlint(ffaTourneyBtn);
         inv.setItem(16, ffaTourneyBtn);
 
+        // Center Spotlight — Dedicated Arena & Hub Teleporter Sub-GUI (Slot 22)
+        inv.setItem(22, root.button(
+                Material.ENDER_PEARL,
+                "<aqua><bold>📍 Arena & Hub Teleporter</bold></aqua>",
+                List.of(
+                        "<gray>Dedicated 1-click Teleporter GUI:</gray>",
+                        "<white>• Main Lobby, Tournament Hall & Winner Podium</white>",
+                        "<white>• Browse all Main/FFA & 1v1 Duel Maps</white>",
+                        "<white>• Left: Floor │ Right: Spectator │ Shift: Skybox</white>",
+                        "",
+                        "<green>▶ Click to open Teleporter GUI</green>"
+                ),
+                "admin-sub-tp",
+                ""
+        ));
+
         // Row 3 — Management & Utility Sub-GUIs (Slots 28, 30, 32, 34)
         ItemStack controlsBtn = root.button(
                 Material.COMPARATOR,
@@ -879,6 +895,101 @@ final class AdminGuiPanel {
     }
 
     // -------------------------------------------------------------------------
+    // 9B. Dedicated Arena & Hub Teleporter Sub-GUI (54 slots, Paginated!)
+    // -------------------------------------------------------------------------
+
+    void openArenaTpGui(Player admin) {
+        openArenaTpGui(admin, false, 0);
+    }
+
+    void openArenaTpGui(Player admin, boolean showDuels, int page) {
+        List<String> allIds = showDuels ? arenas.duelArenaIds() : arenas.mainArenaIds();
+        int perPage = 21;
+        int totalPages = Math.max(1, (allIds.size() + perPage - 1) / perPage);
+        int safePage = Math.max(0, Math.min(page, totalPages - 1));
+
+        EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.ADMIN_ARENA_TP);
+        Inventory inv = Bukkit.createInventory(holder, 54,
+                FormatUtil.mm("<dark_gray><bold>Admin</bold></dark_gray> <gray>│</gray> <aqua><bold>📍 Arena TP ("
+                        + (showDuels ? "Duels" : "Main/FFA") + " " + (safePage + 1) + "/" + totalPages + ")</bold></aqua>"));
+        holder.setInventory(inv);
+        root.fillDarkBorder(inv, 54);
+
+        // Row 1: Direct Hub Teleports + Category Filter Tabs
+        inv.setItem(10, root.button(Material.CHERRY_SAPLING, "<gold><bold>📍 Main Event Lobby</bold></gold>",
+                List.of("<gray>Celestial Sakura Imperial Palace</gray>", "", "<green>▶ Click to Teleport</green>"), "admin-tp-hub", "lobby"));
+        inv.setItem(11, root.button(Material.GOLDEN_HELMET, "<aqua><bold>📍 Tournament Hall</bold></aqua>",
+                List.of("<gray>Colosseum of Champions Stadium</gray>", "", "<green>▶ Click to Teleport</green>"), "admin-tp-hub", "tournament-lobby"));
+        inv.setItem(12, root.button(Material.GOLD_BLOCK, "<yellow><bold>📍 Winner Podium</bold></yellow>",
+                List.of("<gray>Royal Olympic Champions Stage</gray>", "", "<green>▶ Click to Teleport</green>"), "admin-tp-hub", "winner"));
+        inv.setItem(13, root.button(Material.RED_BANNER, "<light_purple><bold>📍 Winner Crowd Gallery</bold></light_purple>",
+                List.of("<gray>Champions Hall Spectator Deck</gray>", "", "<green>▶ Click to Teleport</green>"), "admin-tp-hub", "crowd"));
+
+        ItemStack mainTab = root.button(
+                Material.GRASS_BLOCK,
+                (!showDuels ? "<green><bold>● " : "<yellow><bold>") + "Main / FFA Maps" + (!showDuels ? " [ACTIVE]</bold></green>" : "</bold></yellow>"),
+                List.of("<gray>Browse all Main & FFA Event arenas.</gray>", "", "<green>▶ Click to view Main/FFA</green>"),
+                "admin-tp-page",
+                "0:0"
+        );
+        if (!showDuels) EventGui.setGlint(mainTab);
+        inv.setItem(15, mainTab);
+
+        ItemStack duelTab = root.button(
+                Material.DIAMOND_SWORD,
+                (showDuels ? "<green><bold>● " : "<aqua><bold>") + "1v1 Duel Maps" + (showDuels ? " [ACTIVE]</bold></green>" : "</bold></aqua>"),
+                List.of("<gray>Browse all Dedicated 1v1 Duel arenas.</gray>", "", "<green>▶ Click to view 1v1 Duels</green>"),
+                "admin-tp-page",
+                "1:0"
+        );
+        if (showDuels) EventGui.setGlint(duelTab);
+        inv.setItem(16, duelTab);
+
+        // Rows 2–4: Paginated Arena TP Cards
+        int start = safePage * perPage;
+        int end = Math.min(allIds.size(), start + perPage);
+        int slot = 19;
+        for (int i = start; i < end; i++) {
+            String id = allIds.get(i);
+            slot = EventGui.nextInteriorSlot(slot, 44);
+            if (slot < 0) break;
+            Arena a = arenas.get(id);
+            if (a == null) continue;
+            String modeKey = a.modeGroup().startsWith("duel-") ? a.modeGroup().substring("duel-".length()) : a.modeGroup();
+            Material icon = EventMode.fromInput(modeKey).map(EventMode::icon).orElse(Material.ENDER_PEARL);
+            inv.setItem(slot++, root.button(
+                    icon,
+                    "<aqua><bold>📍 " + FormatUtil.escape(a.displayName()) + "</bold></aqua>",
+                    List.of(
+                            "<gray>Arena ID:</gray> <white>" + FormatUtil.escape(id) + "</white> <dark_gray>│</dark_gray> <gray>Group:</gray> <yellow>" + FormatUtil.escape(a.modeGroup()) + "</yellow>",
+                            "",
+                            "<green>▶ Left-Click: Combat Floor (wave1)</green>",
+                            "<aqua>▶ Right-Click: Spectator Pavilion (audience)</aqua>",
+                            showDuels
+                                    ? "<gold>▶ Shift-Click: 1v1 Duel Spawn (final)</gold>"
+                                    : "<gold>▶ Shift-Click: Waiting Skybox (waiting)</gold>"
+                    ),
+                    "admin-tp-arena",
+                    id + ":" + (showDuels ? "1" : "0")
+            ));
+        }
+
+        // Bottom Navigation Bar
+        if (safePage > 0) {
+            inv.setItem(47, root.button(Material.SPECTRAL_ARROW, "<yellow><bold>◀ Previous Page</bold></yellow>",
+                    List.of("<gray>Page " + safePage + " of " + totalPages + "</gray>"),
+                    "admin-tp-page", (showDuels ? "1" : "0") + ":" + (safePage - 1)));
+        }
+        inv.setItem(49, root.button(Material.ARROW, "<yellow><bold>← Back to Admin Hub</bold></yellow>", List.of(), "open-admin", ""));
+        if (safePage + 1 < totalPages) {
+            inv.setItem(51, root.button(Material.SPECTRAL_ARROW, "<yellow><bold>Next Page ▶</bold></yellow>",
+                    List.of("<gray>Page " + (safePage + 2) + " of " + totalPages + "</gray>"),
+                    "admin-tp-page", (showDuels ? "1" : "0") + ":" + (safePage + 1)));
+        }
+        admin.openInventory(inv);
+    }
+
+    // -------------------------------------------------------------------------
     // 10. Server & EssentialsX Settings Sub-GUI (36 slots)
     // -------------------------------------------------------------------------
 
@@ -1058,6 +1169,34 @@ final class AdminGuiPanel {
             case "admin-sub-arenas" -> {
                 if (!player.hasPermission("clasherevents.admin")) return true;
                 openArenasSetupGui(player);
+                return true;
+            }
+            case "admin-sub-tp" -> {
+                if (!player.hasPermission("clasherevents.admin")) return true;
+                openArenaTpGui(player);
+                return true;
+            }
+            case "admin-tp-page" -> {
+                if (!player.hasPermission("clasherevents.admin")) return true;
+                String[] parts = value.split(":", 2);
+                boolean showDuels = parts.length >= 1 && "1".equals(parts[0]);
+                int page = 0;
+                if (parts.length >= 2) {
+                    try { page = Integer.parseInt(parts[1]); } catch (NumberFormatException ignored) {}
+                }
+                openArenaTpGui(player, showDuels, page);
+                return true;
+            }
+            case "admin-tp-arena" -> {
+                if (!player.hasPermission("clasherevents.admin")) return true;
+                String[] parts = value.split(":", 2);
+                String arenaId = parts[0];
+                boolean isDuel = parts.length >= 2 && "1".equals(parts[1]);
+                String phase = clickType.isShiftClick()
+                        ? (isDuel ? "final" : "waiting")
+                        : (clickType.isRightClick() ? "audience" : "wave1");
+                player.closeInventory();
+                arenas.teleportAdminToArena(player, arenaId, phase);
                 return true;
             }
             case "admin-sub-settings" -> {

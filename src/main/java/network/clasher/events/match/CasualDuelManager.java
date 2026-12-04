@@ -356,7 +356,7 @@ public final class CasualDuelManager implements Listener {
                 queuedKitByPlayer.put(matchedOpponent.getUniqueId(), kitId);
                 q.addLast(id);
                 queuedKitByPlayer.put(id, kitId);
-                player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>All " + arenas.duelArenaIds().size() + " duel arenas are currently full — you are next in line for <gold>" + FormatUtil.escape(modeLabel) + "</gold>!</yellow>"));
+                player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>All duel arenas are currently full — you are next in line for <gold>" + FormatUtil.escape(modeLabel) + "</gold>!</yellow>"));
                 return;
             }
             matchedOpponent.sendMessage(FormatUtil.mm(PREFIX + "<green><bold>MATCH FOUND!</bold></green> <yellow>"
@@ -456,7 +456,7 @@ public final class CasualDuelManager implements Listener {
             return;
         }
         if (allocateFreeDuelArena(kitId, false) == null) {
-            challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>All " + arenas.duelArenaIds().size() + " duel arenas are currently full — try again in a few seconds!</red>"));
+            challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>All duel arenas are currently full — try again in a few seconds!</red>"));
             return;
         }
 

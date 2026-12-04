@@ -230,7 +230,7 @@ locations:
     pitch: 0.0
 
 lobby-protection:
-  radius: 62
+  radius: 68
   catch-void-fall: true
   give-lobby-hotbar: true
   parkour-timer: true
