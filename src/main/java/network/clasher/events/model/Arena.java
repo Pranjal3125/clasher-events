@@ -21,6 +21,44 @@ public record Arena(
         return "ce_" + id.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
     }
 
+    public boolean isDuelArena() {
+        return id.toLowerCase(Locale.ROOT).startsWith("duel-");
+    }
+
+    /**
+     * Logical arena mode group (e.g., "nethpot", "sword", "crystal-ffa", "duel-nethpot").
+     * Lets multiple themed arenas share one mode/kit rotation pool seamlessly.
+     */
+    public String modeGroup() {
+        if (section != null) {
+            String configured = section.getString("group");
+            if (configured != null && !configured.isBlank()) {
+                return configured.trim().toLowerCase(Locale.ROOT);
+            }
+        }
+        String lower = id.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("duel-")) {
+            return lower.replaceAll("-[0-9]+$", "");
+        }
+        return lower;
+    }
+
+    /**
+     * Default kit ID associated with this arena (e.g., crystal-ffa-mesa -> "crystal", sword-sakura -> "sword").
+     */
+    public String kitId() {
+        if (section != null) {
+            String configured = section.getString("kit");
+            if (configured != null && !configured.isBlank()) {
+                return configured.trim().toLowerCase(Locale.ROOT);
+            }
+        }
+        String group = modeGroup();
+        if (group.startsWith("duel-")) group = group.substring("duel-".length());
+        if (group.startsWith("crystal-ffa")) return "crystal";
+        return group;
+    }
+
     public boolean hasBounds() {
         return section != null && section.getConfigurationSection("bounds") != null;
     }

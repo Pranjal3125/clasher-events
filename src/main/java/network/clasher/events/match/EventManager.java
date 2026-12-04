@@ -512,18 +512,19 @@ public final class EventManager implements Listener {
         String modeExtra = squads.isFfaStyle()
                 ? " <dark_gray>•</dark_gray> <light_purple>Battle Royale Squads</light_purple>"
                 : (squads.isBo3Finals() ? " <dark_gray>•</dark_gray> <yellow>Bo3 Grand Finals</yellow>" : "");
-        return "<gold><bold>⚔ " + squads.formatLabel().toUpperCase(Locale.ROOT) + " TOURNAMENT HALL ⚔</bold></gold>\n"
+        return "<gradient:#FFD700:#FF8C00><bold>⚔ " + squads.formatLabel().toUpperCase(Locale.ROOT) + " TOURNAMENT HALL ⚔</bold></gradient>\n"
                 + "<gray>Kit:</gray> <aqua><bold>" + FormatUtil.escape(kitLabel) + "</bold></aqua>"
-                + modeExtra + "\n\n"
+                + modeExtra + "\n"
+                + "<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>\n"
                 + statusLine + "\n"
-                + "<gray>Players:</gray> <white>" + participants.size() + "</white> <dark_gray>|</dark_gray> <gray>Squads:</gray> <green>"
+                + "<gray>Players:</gray> <white>" + participants.size() + "</white> <dark_gray>│</dark_gray> <gray>Squads:</gray> <green>"
                 + squads.allTeams().size() + "</green> <gray>(" + squads.readyTeamCount() + " full)</gray>\n"
-                + "<aqua>" + FormatUtil.escape(ip) + "</aqua>";
+                + "<gradient:#38BDF8:#A855F7><bold>" + FormatUtil.escape(ip) + "</bold></gradient>";
     }
 
     private String buildTournamentSquadsHolo() {
-        StringBuilder sb = new StringBuilder("<aqua><bold>👥 REGISTERED SQUADS (" + squads.allTeams().size() + ")</bold></aqua>\n"
-                + "<dark_gray><st>------------------</st></dark_gray>");
+        StringBuilder sb = new StringBuilder("<gradient:#38BDF8:#22D3EE><bold>👥 REGISTERED SQUADS (" + squads.allTeams().size() + ")</bold></gradient>\n"
+                + "<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>");
         List<TournamentSquadManager.TournamentTeam> all = squads.allTeams();
         if (all.isEmpty()) {
             sb.append("\n<gray>Waiting for players to join...</gray>");
@@ -547,7 +548,7 @@ public final class EventManager implements Listener {
     private String buildTournamentBracketHolo() {
         if (eventOpen) {
             boolean autoFill = plugin.getConfig().getBoolean("tournament.auto-fill-solos", true);
-            StringBuilder sb = new StringBuilder("<gold><bold>📋 FORM YOUR SQUAD</bold></gold>\n<dark_gray><st>------------------</st></dark_gray>");
+            StringBuilder sb = new StringBuilder("<gradient:#FFD700:#F59E0B><bold>📋 FORM YOUR SQUAD</bold></gradient>\n<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>");
             if (squads.isTeamMode()) {
                 sb.append("\n<yellow>/event squad invite <player></yellow>")
                         .append("\n<yellow>/event squad name <TeamName></yellow>")
@@ -564,8 +565,8 @@ public final class EventManager implements Listener {
             return sb.toString();
         }
         if (squads.isFfaStyle()) {
-            StringBuilder sb = new StringBuilder("<gold><bold>🔥 LIVE " + squads.formatLabel().toUpperCase(Locale.ROOT)
-                    + " STANDINGS</bold></gold>\n<dark_gray><st>------------------</st></dark_gray>");
+            StringBuilder sb = new StringBuilder("<gradient:#FFD700:#F97316><bold>🔥 LIVE " + squads.formatLabel().toUpperCase(Locale.ROOT)
+                    + " STANDINGS</bold></gradient>\n<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>");
             sb.append("\n<green>Squads Alive:</green> <white><bold>").append(squads.aliveTeamCount())
                     .append("</bold></white><gray>/").append(squads.allTeams().size()).append("</gray>");
             sb.append("\n<yellow>Fighters Alive:</yellow> <white>").append(alive.size()).append("</white>");
@@ -579,7 +580,7 @@ public final class EventManager implements Listener {
             }
             return sb.toString();
         }
-        StringBuilder sb = new StringBuilder("<gold><bold>🏆 LIVE BRACKET — R" + squads.currentRound() + "</bold></gold>\n<dark_gray><st>------------------</st></dark_gray>");
+        StringBuilder sb = new StringBuilder("<gradient:#FFD700:#F59E0B><bold>🏆 LIVE BRACKET — R" + squads.currentRound() + "</bold></gradient>\n<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>");
         TournamentSquadManager.ActiveMatchup cur = squads.currentMatchup();
         if (cur != null) {
             sb.append("\n<red><bold>⚔ NOW:</bold></red> <white>").append(FormatUtil.escape(cur.teamA().name()))
@@ -878,16 +879,20 @@ public final class EventManager implements Listener {
     }
 
     private void applyTournamentKitSelection(String kitId, int votesWon) {
-        String nextArena = (squads.isBracketStyle() && squads.teamSize() == 1) ? arenaManager.duelArenaId(kitId) : kitId;
-        if (!arenaManager.exists(nextArena) || !kitManager.exists(kitId)) return;
+        String nextArena = (squads.isBracketStyle() && squads.teamSize() == 1)
+                ? arenaManager.pickFreeDuelArena(kitId, null, random)
+                : arenaManager.pickRandomMainArena(kitId, random);
+        if (nextArena == null || !arenaManager.exists(nextArena) || !kitManager.exists(kitId)) return;
         arenaManager.setArenaBuildAllowed(selectedArena, false);
         selectedKit = kitId;
         selectedArena = nextArena;
         arenaManager.ensureArenaReady(selectedArena, null, null);
         arenaManager.setArenaBuildAllowed(selectedArena, isDestructibleCurrentMatch());
         String label = EventMode.fromInput(kitId).map(EventMode::displayName).orElse(kitId);
+        Arena chosen = arenaManager.get(selectedArena);
         broadcast("<green><bold>🗳 KIT VOTE FINISHED!</bold></green> <gray>Winning Tournament Kit:</gray> <gold><bold>"
-                + FormatUtil.escape(label) + "</bold></gold> <gray>(" + votesWon + " votes)</gray>");
+                + FormatUtil.escape(label) + "</bold></gold> <gray>(" + votesWon + " votes • Arena: "
+                + FormatUtil.escape(chosen != null ? chosen.displayName() : selectedArena) + ")</gray>");
         refreshHologramsSafe();
     }
 
@@ -940,8 +945,11 @@ public final class EventManager implements Listener {
         stopEvent("Replaced by a new event");
         eventMode = parsed.get();
 
-        // Resolve arena & kit IDs (supports crystal-ffa deep terrain using the authentic crystal kit!)
+        // Resolve arena & kit IDs across the full 51-arena multi-variant pool!
+        // Supports: exact arena variant ID (e.g. "nethpot-inferno", "sword-sakura", "crystal-ffa-mesa", "duel-sword-2"),
+        // kit/mode override (rotates across its 3 themed arenas!), or default mode (rotates across its 3 themed arenas!).
         String resolvedBaseArena;
+        boolean explicitArenaChosen = false;
         if (eventMode == EventMode.RANDOM_KIT) {
             List<String> keys = arenaManager.mainArenaIds();
             if (keys.isEmpty()) {
@@ -949,19 +957,34 @@ public final class EventManager implements Listener {
                 return;
             }
             resolvedBaseArena = keys.get(random.nextInt(keys.size()));
-            selectedKit = "crystal-ffa".equals(resolvedBaseArena) ? "crystal" : resolvedBaseArena;
+            Arena picked = arenaManager.get(resolvedBaseArena);
+            selectedKit = picked != null ? picked.kitId() : ("crystal-ffa".equals(resolvedBaseArena) ? "crystal" : resolvedBaseArena);
+            explicitArenaChosen = true;
         } else if (kitOverride != null && !kitOverride.isBlank()) {
             String lower = kitOverride.trim().toLowerCase(Locale.ROOT);
+            Arena exactArena = arenaManager.get(lower);
             Optional<EventMode> kitMode = EventMode.fromInput(lower);
-            String arenaCand = kitMode.map(EventMode::defaultArenaId).orElse(lower);
-            String kitCand = kitMode.map(EventMode::defaultKitId).orElse(lower);
-            if (arenaCand != null && arenaCand.startsWith("duel-")) arenaCand = arenaCand.substring("duel-".length());
-            if (kitCand != null && kitCand.startsWith("duel-")) kitCand = kitCand.substring("duel-".length());
-            if ("crystal-ffa".equals(arenaCand)) kitCand = "crystal";
-            resolvedBaseArena = (arenaCand != null && arenaManager.exists(arenaCand)) ? arenaCand : eventMode.defaultArenaId();
-            selectedKit = (kitCand != null && kitManager.exists(kitCand)) ? kitCand : eventMode.defaultKitId();
+            boolean allowPrimaryExact = !eventMode.supportsKitSelection();
+            if (exactArena != null && (allowPrimaryExact || kitMode.isEmpty() || !exactArena.modeGroup().equals(lower))) {
+                // Admin explicitly selected a specific themed arena variant (e.g. sword-sakura, nethpot-inferno, nethpot, duel-sword-2)!
+                resolvedBaseArena = exactArena.id().toLowerCase(Locale.ROOT);
+                String k = exactArena.kitId();
+                selectedKit = kitManager.exists(k) ? k : eventMode.defaultKitId();
+                explicitArenaChosen = true;
+            } else {
+                String arenaGroup = kitMode.map(EventMode::defaultArenaId).orElse(lower);
+                String kitCand = kitMode.map(EventMode::defaultKitId).orElse(lower);
+                if (arenaGroup != null && arenaGroup.startsWith("duel-")) arenaGroup = arenaGroup.substring("duel-".length());
+                if (kitCand != null && kitCand.startsWith("duel-")) kitCand = kitCand.substring("duel-".length());
+                if ("crystal-ffa".equals(arenaGroup)) kitCand = "crystal";
+                resolvedBaseArena = (arenaGroup != null && !arenaManager.mainArenasForGroup(arenaGroup).isEmpty())
+                        ? arenaManager.pickRandomMainArena(arenaGroup, random)
+                        : arenaManager.pickRandomMainArena(eventMode.defaultArenaId(), random);
+                selectedKit = (kitCand != null && kitManager.exists(kitCand)) ? kitCand : eventMode.defaultKitId();
+            }
         } else {
-            resolvedBaseArena = eventMode.defaultArenaId();
+            String baseGroup = eventMode.defaultArenaId();
+            resolvedBaseArena = arenaManager.pickRandomMainArena(baseGroup, random);
             selectedKit = eventMode.defaultKitId();
         }
 
@@ -976,10 +999,27 @@ public final class EventManager implements Listener {
             boolean bo3 = plugin.getConfig().getBoolean("tournament.bo3-finals", true);
             squads.reset(chosenSize, bo3, chosenStyle);
             squads.setParallelRounds(plugin.getConfig().getBoolean("tournament.parallel-rounds", false));
-            selectedArena = (squads.isBracketStyle() && squads.teamSize() == 1 && !"crystal-ffa".equals(resolvedBaseArena))
-                    ? arenaManager.duelArenaId(selectedKit) : resolvedBaseArena;
+            Arena baseObj = arenaManager.get(resolvedBaseArena);
+            boolean isCrystalPit = baseObj != null && baseObj.modeGroup().equals("crystal-ffa");
+            if (explicitArenaChosen) {
+                selectedArena = resolvedBaseArena;
+            } else if (squads.isBracketStyle() && squads.teamSize() == 1 && !isCrystalPit) {
+                String duelPick = arenaManager.pickFreeDuelArena(selectedKit, null, random);
+                selectedArena = duelPick != null ? duelPick : resolvedBaseArena;
+            } else {
+                selectedArena = resolvedBaseArena;
+            }
         } else if (eventMode == EventMode.DUEL) {
-            selectedArena = "crystal-ffa".equals(resolvedBaseArena) ? "crystal-ffa" : arenaManager.duelArenaId(selectedKit);
+            Arena baseObj = arenaManager.get(resolvedBaseArena);
+            boolean isCrystalPit = baseObj != null && baseObj.modeGroup().equals("crystal-ffa");
+            if (explicitArenaChosen && (isCrystalPit || (baseObj != null && baseObj.isDuelArena()))) {
+                selectedArena = resolvedBaseArena;
+            } else if (isCrystalPit) {
+                selectedArena = resolvedBaseArena;
+            } else {
+                String duelPick = arenaManager.pickFreeDuelArena(selectedKit, null, random);
+                selectedArena = duelPick != null ? duelPick : resolvedBaseArena;
+            }
         } else {
             selectedArena = resolvedBaseArena;
         }
@@ -2488,7 +2528,15 @@ public final class EventManager implements Listener {
 
     private List<String> collectParallelTournamentArenas() {
         List<String> pool = new ArrayList<>();
-        pool.add(selectedArena);
+        if (selectedArena != null) pool.add(selectedArena);
+        // Prioritize all 3 themed arenas matching this tournament's exact kit FIRST!
+        List<String> sameKit = squads.isTeamMode()
+                ? arenaManager.mainArenasForGroup(selectedKit)
+                : arenaManager.duelArenasForKit(selectedKit);
+        for (String id : sameKit) {
+            if (!pool.contains(id)) pool.add(id);
+        }
+        // Then allow overflow into other arenas of the same size tier for giant brackets!
         List<String> candidates = squads.isTeamMode() ? arenaManager.mainArenaIds() : arenaManager.duelArenaIds();
         for (String id : candidates) {
             if (!pool.contains(id)) pool.add(id);
@@ -3538,8 +3586,11 @@ public final class EventManager implements Listener {
                 || selectedKit.equals("uhc") || selectedKit.equals("smp"))) {
             return true;
         }
-        return selectedArena != null && (selectedArena.equals("build-uhc") || selectedArena.equals("crystal")
-                || selectedArena.equals("crystal-ffa") || selectedArena.equals("uhc") || selectedArena.equals("smp"));
+        Arena arena = arenaManager.get(selectedArena);
+        String group = arena != null ? arena.modeGroup() : (selectedArena == null ? "" : selectedArena.toLowerCase(Locale.ROOT));
+        if (group.startsWith("duel-")) group = group.substring("duel-".length());
+        return group.equals("build-uhc") || group.equals("crystal") || group.equals("crystal-ffa")
+                || group.equals("uhc") || group.equals("smp");
     }
 
     private static boolean isDestructibleMode(EventMode mode) {
@@ -4324,9 +4375,9 @@ public final class EventManager implements Listener {
             Location waitLoc = activeWaitingLocation();
             if (waitLoc != null && waitLoc.getWorld() != null) {
                 boolean perArena = isUsingPerArenaWaiting();
-                double maxHoriz = perArena ? 24.0 : 58.0;
+                double maxHoriz = perArena ? 24.0 : 64.0;
                 double minY = perArena ? waitLoc.getY() - 5.0 : waitLoc.getY() - 12.0;
-                double maxY = perArena ? waitLoc.getY() + 16.0 : waitLoc.getY() + 45.0;
+                double maxY = perArena ? waitLoc.getY() + 16.0 : waitLoc.getY() + 48.0;
                 boolean wrongWorld = !player.getWorld().equals(waitLoc.getWorld());
                 double dx = to.getX() - waitLoc.getX();
                 double dz = to.getZ() - waitLoc.getZ();
@@ -4346,7 +4397,7 @@ public final class EventManager implements Listener {
                 double dx = to.getX() - lobby.getX();
                 double dz = to.getZ() - lobby.getZ();
                 if (plugin.getConfig().getBoolean("lobby-protection.catch-void-fall", true)
-                        && (dx * dx + dz * dz) <= 65.0 * 65.0 && to.getY() < lobby.getY() - 12.0) {
+                        && (dx * dx + dz * dz) <= 74.0 * 74.0 && to.getY() < lobby.getY() - 12.0) {
                     player.setFallDistance(0f);
                     player.teleport(lobby);
                     if (parkourStartedAt.remove(id) != null) {
@@ -4367,10 +4418,23 @@ public final class EventManager implements Listener {
                     && plugin.getConfig().getBoolean("lobby-protection.catch-void-fall", true)) {
                 double tdx = to.getX() - tLobby.getX();
                 double tdz = to.getZ() - tLobby.getZ();
-                if ((tdx * tdx + tdz * tdz) <= 65.0 * 65.0 && to.getY() < tLobby.getY() - 12.0) {
+                if ((tdx * tdx + tdz * tdz) <= 70.0 * 70.0 && to.getY() < tLobby.getY() - 12.0) {
                     player.setFallDistance(0f);
                     player.teleport(tLobby);
                     player.sendMessage(FormatUtil.mm(PREFIX + "<gray>Caught your fall — back inside the Grand Tournament Hall!</gray>"));
+                    return;
+                }
+            }
+            // Catch void falls around the floating Royal Champions Winner Podium too!
+            Location wCrowd = configuredLocation("winner-crowd");
+            if (wCrowd != null && wCrowd.getWorld() != null && player.getWorld().equals(wCrowd.getWorld())
+                    && plugin.getConfig().getBoolean("lobby-protection.catch-void-fall", true)) {
+                double wdx = to.getX() - ArenaManager.WINNER_ORIGIN_X;
+                double wdz = to.getZ() - ArenaManager.WINNER_ORIGIN_Z;
+                if ((wdx * wdx + wdz * wdz) <= 60.0 * 60.0 && to.getY() < ArenaManager.WINNER_ORIGIN_Y - 12.0) {
+                    player.setFallDistance(0f);
+                    player.teleport(wCrowd);
+                    player.sendMessage(FormatUtil.mm(PREFIX + "<gray>Caught your fall — back at the Champions Winner Hall!</gray>"));
                     return;
                 }
             }

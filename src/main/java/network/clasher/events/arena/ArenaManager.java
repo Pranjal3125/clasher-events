@@ -50,6 +50,7 @@ public final class ArenaManager {
     private final EventWorldSettings worldSettings;
     private World configuredWorld;
     private final Map<String, Arena> arenas = new LinkedHashMap<>();
+    private final Map<String, String> lastPickedByGroup = new java.util.HashMap<>();
     private final Set<String> buildAllowedArenas = new java.util.HashSet<>();
     private final Map<String, List<Runnable>> inFlightPastes = new java.util.HashMap<>();
     private final File pastedMarkerFile;
@@ -97,7 +98,7 @@ public final class ArenaManager {
     }
 
     /**
-     * Returns only the 8 main grand event arenas (excluding dedicated 1v1 `duel-*` arenas).
+     * Returns all main/FFA event arenas (excluding dedicated 1v1 `duel-*` arenas).
      */
     public List<String> mainArenaIds() {
         List<String> out = new ArrayList<>();
@@ -108,7 +109,7 @@ public final class ArenaManager {
     }
 
     /**
-     * Returns only the dedicated 1v1 duel arenas (`duel-*`).
+     * Returns all dedicated 1v1 duel arenas (`duel-*`).
      */
     public List<String> duelArenaIds() {
         List<String> out = new ArrayList<>();
@@ -119,12 +120,103 @@ public final class ArenaManager {
     }
 
     /**
-     * Resolves the dedicated 1v1 duel arena ID (`duel-<kit>`) if configured, otherwise falls back cleanly to `<kit>`.
+     * Returns all main/FFA arenas belonging to a logical mode group (e.g. "nethpot" -> [nethpot, nethpot-inferno, nethpot-sanctum]).
+     */
+    public List<String> mainArenasForGroup(String modeOrGroup) {
+        List<String> out = new ArrayList<>();
+        if (modeOrGroup == null || modeOrGroup.isBlank()) return out;
+        String clean = modeOrGroup.trim().toLowerCase(Locale.ROOT);
+        if (clean.startsWith("duel-")) clean = clean.substring("duel-".length());
+        for (Arena arena : arenas.values()) {
+            if (!arena.isDuelArena() && arena.modeGroup().equals(clean)) {
+                out.add(arena.id().toLowerCase(Locale.ROOT));
+            }
+        }
+        if (out.isEmpty() && exists(clean) && !clean.startsWith("duel-")) {
+            out.add(clean);
+        }
+        return out;
+    }
+
+    /**
+     * Returns all dedicated 1v1 duel arenas matching a kit (e.g. "sword" -> [duel-sword, duel-sword-2, duel-sword-3]).
+     */
+    public List<String> duelArenasForKit(String kitId) {
+        List<String> out = new ArrayList<>();
+        if (kitId == null || kitId.isBlank()) return out;
+        String clean = kitId.trim().toLowerCase(Locale.ROOT);
+        String duelGroup = clean.startsWith("duel-") ? clean : "duel-" + clean;
+        String baseKit = clean.startsWith("duel-") ? clean.substring("duel-".length()) : clean;
+        for (Arena arena : arenas.values()) {
+            if (arena.isDuelArena() && (arena.modeGroup().equals(duelGroup) || arena.kitId().equals(baseKit))) {
+                out.add(arena.id().toLowerCase(Locale.ROOT));
+            }
+        }
+        if (out.isEmpty() && exists(duelGroup)) {
+            out.add(duelGroup);
+        }
+        return out;
+    }
+
+    /**
+     * Picks a fresh rotating/random main arena from the mode's 3-arena pool (avoids repeating the last arena back-to-back!).
+     */
+    public String pickRandomMainArena(String modeOrGroup, java.util.Random rng) {
+        List<String> pool = mainArenasForGroup(modeOrGroup);
+        if (pool.isEmpty()) {
+            return exists(modeOrGroup) ? modeOrGroup.toLowerCase(Locale.ROOT) : "nethpot";
+        }
+        if (pool.size() == 1) return pool.get(0);
+        String key = modeOrGroup.trim().toLowerCase(Locale.ROOT);
+        String prev = lastPickedByGroup.get(key);
+        List<String> candidates = new ArrayList<>();
+        for (String id : pool) {
+            if (!id.equals(prev)) candidates.add(id);
+        }
+        List<String> src = candidates.isEmpty() ? pool : candidates;
+        String chosen = src.get((rng != null ? rng : new java.util.Random()).nextInt(src.size()));
+        lastPickedByGroup.put(key, chosen);
+        return chosen;
+    }
+
+    /**
+     * Picks a free dedicated 1v1 duel arena matching the requested kit (rotating across all 3 variants!),
+     * or falls back to any other free duel arena if all 3 same-kit arenas are simultaneously busy.
+     */
+    public String pickFreeDuelArena(String kitId, java.util.function.Predicate<String> isBusy, java.util.Random rng) {
+        java.util.Random r = rng != null ? rng : new java.util.Random();
+        List<String> matching = new ArrayList<>();
+        for (String id : duelArenasForKit(kitId)) {
+            if (isBusy == null || !isBusy.test(id)) matching.add(id);
+        }
+        if (!matching.isEmpty()) {
+            String key = "duel:" + (kitId == null ? "" : kitId.trim().toLowerCase(Locale.ROOT));
+            String prev = lastPickedByGroup.get(key);
+            List<String> fresh = new ArrayList<>();
+            for (String id : matching) if (!id.equals(prev)) fresh.add(id);
+            List<String> src = fresh.isEmpty() ? matching : fresh;
+            String chosen = src.get(r.nextInt(src.size()));
+            lastPickedByGroup.put(key, chosen);
+            return chosen;
+        }
+        List<String> overflow = new ArrayList<>();
+        for (String id : duelArenaIds()) {
+            if (isBusy == null || !isBusy.test(id)) overflow.add(id);
+        }
+        return overflow.isEmpty() ? null : overflow.get(r.nextInt(overflow.size()));
+    }
+
+    /**
+     * Resolves a dedicated 1v1 duel arena ID for a kit (rotates across its multi-arena pool if multiple exist).
      */
     public String duelArenaId(String kitId) {
-        if (kitId == null || kitId.isBlank()) return "nethpot";
+        if (kitId == null || kitId.isBlank()) return "duel-nethpot";
         String clean = kitId.trim().toLowerCase(Locale.ROOT);
         if (clean.startsWith("duel-") && exists(clean)) return clean;
+        List<String> pool = duelArenasForKit(clean);
+        if (!pool.isEmpty()) {
+            return pickFreeDuelArena(clean, null, new java.util.Random());
+        }
         String candidate = "duel-" + clean;
         return exists(candidate) ? candidate : clean;
     }
@@ -467,19 +559,73 @@ public final class ArenaManager {
             if (sender != null) sender.sendMessage(FormatUtil.mm("<yellow>No unlocked idle arenas available to paste.</yellow>"));
             return;
         }
+        int total = queue.size();
         if (sender != null) {
-            sender.sendMessage(FormatUtil.mm("<yellow>Starting batched paste for <gold>" + queue.size() + "</gold> arenas...</yellow>"));
+            sender.sendMessage(FormatUtil.mm("<yellow>Starting zero-lag batched paste for <gold>" + total
+                    + "</gold> PvP arenas (27 Main/FFA + 24 1v1 Duels)...</yellow>"));
         }
-        pasteNextInQueue(sender, queue);
+        pasteNextInQueue(sender, queue, 0, total);
     }
 
-    private void pasteNextInQueue(CommandSender sender, Deque<String> queue) {
+    private void pasteNextInQueue(CommandSender sender, Deque<String> queue, int done, int total) {
         String next = queue.pollFirst();
         if (next == null) {
-            if (sender != null) sender.sendMessage(FormatUtil.mm("<green><bold>All arenas pasted and ready!</bold></green>"));
+            if (sender != null) {
+                sender.sendMessage(FormatUtil.mm("<green><bold>✔ All " + total + " arenas pasted and ready for combat!</bold></green>"));
+            }
             return;
         }
-        pasteArenaAsync(sender, next, false, () -> pasteNextInQueue(sender, queue));
+        int nextDone = done + 1;
+        pasteArenaAsync(null, next, false, () -> {
+            if (sender != null && (nextDone % 10 == 0 || nextDone == total)) {
+                sender.sendMessage(FormatUtil.mm("<gray>Arena setup progress:</gray> <gold>" + nextDone + "/" + total
+                        + "</gold> <green>pasted</green> <dark_gray>(" + FormatUtil.escape(next) + ")</dark_gray>"));
+            }
+            pasteNextInQueue(sender, queue, nextDone, total);
+        });
+    }
+
+    /**
+     * Refreshes and pastes ONLY the 3 Flagship Hubs (Lobby, Winner Podium, Tournament Hall) + Holograms & NPCs!
+     */
+    public void runHubsOnlySetup(CommandSender sender) {
+        if (plugin instanceof ClasherEventsPlugin cep) {
+            int refreshed = cep.refreshBundledHubsOnly();
+            if (sender != null) {
+                sender.sendMessage(FormatUtil.mm("<aqua>Refreshed <white>" + refreshed + "</white> unlocked hub schematics (PvP arenas untouched!).</aqua>"));
+            }
+        }
+        World world = getOrCreateSharedWorld(sender);
+        if (world == null) return;
+        boolean lockLobby = isStructureLocked("lobby");
+        boolean lockWinner = isStructureLocked("winner-podium");
+        boolean lockTourney = isStructureLocked("tournament-lobby");
+        String wn = world.getName();
+        if (!lockLobby) {
+            saveLocConfig("locations.lobby", wn, LOBBY_ORIGIN_X + 0.5, LOBBY_ORIGIN_Y + 2.0, LOBBY_ORIGIN_Z + 0.5, 180.0f, 0.0f);
+            saveLocConfig("locations.spectator", wn, LOBBY_ORIGIN_X + 0.5, LOBBY_ORIGIN_Y + 2.0, LOBBY_ORIGIN_Z + 0.5, 180.0f, 0.0f);
+        }
+        if (!lockWinner) {
+            saveLocConfig("locations.winner", wn, WINNER_ORIGIN_X + 0.5, WINNER_ORIGIN_Y + 5.0, WINNER_ORIGIN_Z - 5.5, 0.0f, 0.0f);
+            saveLocConfig("locations.winner-crowd", wn, WINNER_ORIGIN_X + 0.5, WINNER_ORIGIN_Y + 2.0, WINNER_ORIGIN_Z + 9.5, 180.0f, 0.0f);
+        }
+        if (!lockTourney) {
+            saveLocConfig("locations.tournament-lobby", wn, TOURNAMENT_LOBBY_ORIGIN_X + 0.5, TOURNAMENT_LOBBY_ORIGIN_Y + 2.0, TOURNAMENT_LOBBY_ORIGIN_Z + 0.5, 180.0f, 0.0f);
+        }
+        plugin.saveConfig();
+
+        Runnable done = () -> {
+            if (plugin instanceof ClasherEventsPlugin cep) cep.refreshHolograms();
+            if (sender != null) {
+                sender.sendMessage(FormatUtil.mm("<green><bold>✔ All unlocked Flagship Hubs, Holograms & Lobby NPCs refreshed!</bold></green>"));
+            }
+        };
+        Runnable stepTourney = lockTourney ? done : () -> pasteStructureAsync(sender, "tournament-lobby.schem",
+                "Grand Esports Tournament Hall", TOURNAMENT_LOBBY_ORIGIN_X, TOURNAMENT_LOBBY_ORIGIN_Y, TOURNAMENT_LOBBY_ORIGIN_Z, done);
+        Runnable stepWinner = lockWinner ? stepTourney : () -> pasteStructureAsync(sender, "winner-podium.schem",
+                "Champions Winner Podium", WINNER_ORIGIN_X, WINNER_ORIGIN_Y, WINNER_ORIGIN_Z, stepTourney);
+        if (lockLobby) stepWinner.run();
+        else pasteStructureAsync(sender, "lobby.schem", "Grand Event Spawn Lobby", LOBBY_ORIGIN_X, LOBBY_ORIGIN_Y, LOBBY_ORIGIN_Z, stepWinner);
     }
 
     public boolean resetArena(CommandSender sender, String id, boolean arenaInUse) {

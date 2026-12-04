@@ -583,6 +583,7 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
         String sub = args[1].toLowerCase(Locale.ROOT);
         switch (sub) {
             case "refresh" -> arenas.runFullSetup(sender, events::isArenaInUse, true);
+            case "hubs", "refresh-hubs", "hubs-only" -> arenas.runHubsOnlySetup(sender);
             case "arenas", "refresh-arenas", "arenas-only" -> arenas.runArenasOnlySetup(sender, events::isArenaInUse);
             case "lock", "protect" -> {
                 if (args.length < 3) {
@@ -830,7 +831,7 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
         } else if (name.equals("ce") && sender.hasPermission("clasherevents.admin")) {
             if (args.length == 1) options.addAll(CE_SUBS);
             else if (args.length == 2 && args[0].equalsIgnoreCase("setup")) {
-                options.addAll(List.of("refresh", "arenas", "lock", "unlock", "locked"));
+                options.addAll(List.of("refresh", "hubs", "arenas", "lock", "unlock", "locked"));
                 options.addAll(arenas.arenaIds());
             }
             else if (args.length == 3 && args[0].equalsIgnoreCase("setup") && List.of("lock", "protect", "unlock", "unprotect").contains(args[1].toLowerCase(Locale.ROOT))) {
@@ -841,11 +842,16 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                 options.addAll(EventMode.allIds());
                 options.add("ffa-tournament");
             }
-            else if (args.length == 3 && args[0].equalsIgnoreCase("create")
-                    && (args[1].equalsIgnoreCase("ffa-tournament") || EventMode.fromInput(args[1]).map(EventMode::supportsKitSelection).orElse(false))) {
-                options.addAll(kits.kitIds());
-                if (args[1].equalsIgnoreCase("tournament")) options.addAll(List.of("bracket", "ffa", "1v1", "2v2", "3v3", "4v4", "solo", "duo", "trio", "squad"));
-                else if (args[1].equalsIgnoreCase("ffa-tournament")) options.addAll(List.of("solo", "duo", "trio", "squad", "2v2", "3v3", "4v4"));
+            else if (args.length == 3 && args[0].equalsIgnoreCase("create")) {
+                if (args[1].equalsIgnoreCase("ffa-tournament") || EventMode.fromInput(args[1]).map(EventMode::supportsKitSelection).orElse(false)) {
+                    options.addAll(kits.kitIds());
+                    if (args[1].equalsIgnoreCase("tournament")) options.addAll(List.of("bracket", "ffa", "1v1", "2v2", "3v3", "4v4", "solo", "duo", "trio", "squad"));
+                    else if (args[1].equalsIgnoreCase("ffa-tournament")) options.addAll(List.of("solo", "duo", "trio", "squad", "2v2", "3v3", "4v4"));
+                } else {
+                    EventMode.fromInput(args[1]).ifPresent(m -> {
+                        if (m.defaultArenaId() != null) options.addAll(arenas.mainArenasForGroup(m.defaultArenaId()));
+                    });
+                }
             }
             else if (args.length >= 4 && args[0].equalsIgnoreCase("create")
                     && (args[1].equalsIgnoreCase("tournament") || args[1].equalsIgnoreCase("ffa-tournament"))) {

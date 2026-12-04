@@ -188,10 +188,10 @@ final class AdminGuiPanel {
                 Material.GRASS_BLOCK,
                 "<green><bold>🌍 Arenas & Setup</bold></green>",
                 List.of(
-                        "<gray>Manage worlds, hubs & all 17 arenas:</gray>",
-                        "<white>• Full Setup & Refresh Arenas Only</white>",
+                        "<gray>Manage hubs & all <gold>" + arenas.arenaIds().size() + "</gold> pro arenas:</gray>",
+                        "<white>• " + arenas.mainArenaIds().size() + " Main/FFA + " + arenas.duelArenaIds().size() + " Dedicated 1v1 Duels</white>",
+                        "<white>• Refresh All, Hubs Only, or Arenas Only</white>",
                         "<white>• Teleport, Reset & Lock Custom Builds</white>",
-                        "<white>• Crystal FFA Pit Reset & Holograms</white>",
                         "",
                         "<green>▶ Click to open Arenas & Setup GUI</green>"
                 ),
@@ -251,10 +251,11 @@ final class AdminGuiPanel {
                 Material.NETHERITE_SWORD,
                 "<yellow><bold>FFA Event Modes</bold></yellow>",
                 List.of(
-                        "<gray>Every FFA mode features automatic arena paste,</gray>",
-                        "<gray>dynamic shrinking combat border & block rollback!</gray>",
+                        "<gray>Every FFA mode rotates across <gold>3 Pro Arenas</gold>,</gray>",
+                        "<gray>with shrinking combat border & block rollback!</gray>",
                         "",
-                        "<green>Left-Click:</green> <white>Open Registration</white>",
+                        "<green>Left-Click:</green> <white>Launch (Auto-Rotate Map)</white>",
+                        "<gold>Shift-Click:</gold> <white>Pick Specific Map Variant</white>",
                         "<aqua>Right-Click:</aqua> <white>Preview Mode Kit</white>"
                 ),
                 "noop",
@@ -286,22 +287,76 @@ final class AdminGuiPanel {
     private ItemStack buildFfaModeCard(EventMode mode) {
         boolean destructible = mode == EventMode.BUILD_UHC || mode == EventMode.CRYSTAL
                 || mode == EventMode.CRYSTAL_FFA || mode == EventMode.UHC || mode == EventMode.SMP;
+        List<String> pool = mode.defaultArenaId() != null ? arenas.mainArenasForGroup(mode.defaultArenaId()) : List.of();
         String desc = switch (mode) {
             case CRYSTAL_FFA -> "<light_purple>15-block deep diggable ground → Bedrock!</light_purple>";
-            case CRYSTAL -> "<gray>Flat obsidian/bedrock Crystal PvP arena</gray>";
+            case CRYSTAL -> "<gray>Flat blast-proof Crystal PvP arenas</gray>";
             case RANDOM_KIT -> "<gray>Picks a random arena & matching kit!</gray>";
-            default -> "<gray>Arena:</gray> <white>" + (mode.defaultArenaId() != null ? mode.defaultArenaId() : "Random") + "</white>";
+            default -> "<gray>Arena Pool:</gray> <white>" + Math.max(1, pool.size()) + " Pro Maps (Auto-Rotate)</white>";
         };
         List<String> lore = new ArrayList<>();
         lore.add(desc);
+        if (!pool.isEmpty()) {
+            for (String aid : pool) {
+                Arena a = arenas.get(aid);
+                if (a != null) lore.add("  <dark_gray>• </dark_gray><gray>" + FormatUtil.escape(a.displayName()) + "</gray>");
+            }
+        }
         lore.add("<gray>Kit:</gray> <aqua>" + (mode.defaultKitId() == null ? "Random" : mode.defaultKitId()) + "</aqua>");
         lore.add("<gray>Blocks:</gray> " + (destructible ? "<yellow>Destructible + Auto-Rollback</yellow>" : "<green>Protected Arena</green>"));
         lore.add("");
-        lore.add("<green>▶ Left-Click: Open Event</green>");
+        lore.add("<green>▶ Left-Click: Launch (Random Map)</green>");
+        if (pool.size() > 1) {
+            lore.add("<gold>▶ Shift-Click: Choose Specific Map</gold>");
+        }
         if (mode.defaultKitId() != null) {
             lore.add("<aqua>▶ Right-Click: Preview Kit</aqua>");
         }
         return root.button(mode.icon(), "<yellow><bold>" + mode.displayName() + "</bold></yellow>", lore, "create-ffa", mode.id());
+    }
+
+    void openArenaVariantPicker(Player admin, EventMode mode) {
+        List<String> pool = mode.defaultArenaId() != null ? arenas.mainArenasForGroup(mode.defaultArenaId()) : List.of();
+        EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.ADMIN_ARENA_PICKER);
+        Inventory inv = Bukkit.createInventory(holder, 27,
+                FormatUtil.mm("<dark_gray>Pick Map:</dark_gray> <gold><bold>" + mode.displayName() + "</bold></gold>"));
+        holder.setInventory(inv);
+        root.fillDarkBorder(inv, 27);
+
+        inv.setItem(10, root.button(
+                Material.NETHER_STAR,
+                "<gold><bold>🎲 Random Map (Auto-Rotate)</bold></gold>",
+                List.of(
+                        "<gray>Automatically picks a fresh map from</gray>",
+                        "<gray>all <yellow>" + pool.size() + "</yellow> " + mode.displayName() + " arenas!</gray>",
+                        "",
+                        "<green>▶ Click to Launch</green>"
+                ),
+                "create-exact",
+                mode.id() + ":"
+        ));
+
+        int[] mapSlots = {12, 14, 16};
+        for (int i = 0; i < pool.size() && i < mapSlots.length; i++) {
+            String aid = pool.get(i);
+            Arena a = arenas.get(aid);
+            if (a == null) continue;
+            inv.setItem(mapSlots[i], root.button(
+                    mode.icon(),
+                    "<yellow><bold>" + FormatUtil.escape(a.displayName()) + "</bold></yellow>",
+                    List.of(
+                            "<gray>Arena ID:</gray> <white>" + FormatUtil.escape(aid) + "</white>",
+                            "<gray>Combat Floor:</gray> <aqua>" + ((int) a.playableRadius() * 2) + "x" + ((int) a.playableRadius() * 2) + " (0 Holes)</aqua>",
+                            "",
+                            "<green>▶ Click to Launch on this Map!</green>"
+                    ),
+                    "create-exact",
+                    mode.id() + ":" + aid
+            ));
+        }
+
+        inv.setItem(22, root.button(Material.ARROW, "<yellow><bold>← Back to FFA Modes</bold></yellow>", List.of(), "admin-sub-ffa", ""));
+        admin.openInventory(inv);
     }
 
     // -------------------------------------------------------------------------
@@ -713,13 +768,23 @@ final class AdminGuiPanel {
     }
 
     // -------------------------------------------------------------------------
-    // 9. Arenas & Setup Sub-GUI (54 slots)
+    // 9. Arenas & Setup Sub-GUI (54 slots, Paginated + Main/Duel Filter!)
     // -------------------------------------------------------------------------
 
     void openArenasSetupGui(Player admin) {
+        openArenasSetupGui(admin, false, 0);
+    }
+
+    void openArenasSetupGui(Player admin, boolean showDuels, int page) {
+        List<String> allIds = showDuels ? arenas.duelArenaIds() : arenas.mainArenaIds();
+        int perPage = 21; // 3 full interior rows (slots 19..25, 28..34, 37..43)
+        int totalPages = Math.max(1, (allIds.size() + perPage - 1) / perPage);
+        int safePage = Math.max(0, Math.min(page, totalPages - 1));
+
         EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.ADMIN_ARENAS_SETUP);
         Inventory inv = Bukkit.createInventory(holder, 54,
-                FormatUtil.mm("<dark_gray><bold>Admin</bold></dark_gray> <gray>│</gray> <green><bold>🌍 Arenas & Setup</bold></green>"));
+                FormatUtil.mm("<dark_gray><bold>Admin</bold></dark_gray> <gray>│</gray> <green><bold>🌍 "
+                        + (showDuels ? "1v1 Duels" : "Main Arenas") + " (" + (safePage + 1) + "/" + totalPages + ")</bold></green>"));
         holder.setInventory(inv);
         root.fillDarkBorder(inv, 54);
 
@@ -728,58 +793,88 @@ final class AdminGuiPanel {
 
         // Row 1: Hub & Global Tools
         inv.setItem(10, root.button(Material.GRASS_BLOCK, "<green><bold>🌍 Full Server Setup</bold></green>", List.of(
-                "<gray>Left-Click: Paste Lobby, Tourney Hall,</gray>",
-                "<gray>Winner Podium & all 17 arenas</gray>",
-                "<yellow>Shift-Click: Refresh unlocked bundled builds</yellow>"
+                "<gray>Left-Click: Paste 3 Hubs + all <gold>" + arenas.arenaIds().size() + "</gold> arenas</gray>",
+                "<yellow>Shift-Click: Refresh unlocked v3.0 builds from JAR</yellow>"
         ), "full-setup", ""));
-        inv.setItem(11, root.button(Material.BRICKS, "<aqua><bold>🏟 Refresh Arenas Only</bold></aqua>", List.of(
-                "<gray>Re-extract & paste PvP arenas only.</gray>",
+        inv.setItem(11, root.button(Material.QUARTZ_BLOCK, "<gold><bold>🏛 Refresh 3 Hubs Only</bold></gold>", List.of(
+                "<gray>Re-extract & paste Lobby, Tourney Hall</gray>",
+                "<gray>& Winner Podium + Holograms/NPCs!</gray>",
+                "<green>NEVER touches PvP arenas!</green>"
+        ), "setup-hubs-only", ""));
+        inv.setItem(12, root.button(Material.BRICKS, "<aqua><bold>🏟 Refresh Arenas Only</bold></aqua>", List.of(
+                "<gray>Re-extract & paste all <gold>" + arenas.arenaIds().size() + "</gold> PvP arenas.</gray>",
                 "<green>NEVER touches Lobby, Tourney Hall or Podium!</green>"
         ), "setup-arenas-only", ""));
-        inv.setItem(12, root.button(Material.RESPAWN_ANCHOR, "<light_purple><bold>♻ Reset Crystal FFA Pit</bold></light_purple>", List.of(
-                "<gray>Regenerate the 15-block Deep Crystal pit!</gray>",
-                "<gray>Next Auto-Reset:</gray> <yellow>" + nextReset + "</yellow>"
-        ), "reset-crystal-ffa", ""));
         inv.setItem(13, root.button(Material.ARMOR_STAND, "<gold><bold>✨ Refresh Holograms & NPCs</bold></gold>", List.of(
-                "<gray>Respawn clean 3D holograms & Lobby NPCs.</gray>"
+                "<gray>Respawn 3D Holograms, Floating Trophies</gray>",
+                "<gray>& 4 Hero Pedestal Lobby NPCs.</gray>",
+                "<dark_gray>Crystal Pit Auto-Reset: " + nextReset + "</dark_gray>"
         ), "refresh-holograms", ""));
         inv.setItem(14, root.button(Material.BEACON, "<yellow><bold>📍 TP: Main Lobby</bold></yellow>",
-                List.of("<gray>Teleport to Event Spawn Lobby.</gray>"), "admin-tp-hub", "lobby"));
+                List.of("<gray>Teleport to Imperial Event Spawn Lobby.</gray>"), "admin-tp-hub", "lobby"));
         inv.setItem(15, root.button(Material.GOLDEN_HELMET, "<gold><bold>📍 TP: Tournament Hall</bold></gold>",
-                List.of("<gray>Teleport to Grand Tournament Hall.</gray>"), "admin-tp-hub", "tournament-lobby"));
+                List.of("<gray>Teleport to Grand Esports Tournament Hall.</gray>"), "admin-tp-hub", "tournament-lobby"));
         inv.setItem(16, root.button(Material.GOLD_BLOCK, "<yellow><bold>📍 TP: Winner Podium</bold></yellow>",
-                List.of("<gray>Teleport to Royal Winner Podium.</gray>"), "admin-tp-hub", "winner"));
+                List.of("<gray>Teleport to Royal Olympic Winner Podium.</gray>"), "admin-tp-hub", "winner"));
 
-        // Rows 2–4: Main Arena Cards (Left-Click TP, Right-Click Reset/Paste, Shift-Click Lock/Unlock!)
+        // Rows 2–4: Paginated Arena Cards (Left-Click TP, Right-Click Reset/Paste, Shift-Click Lock/Unlock!)
+        int start = safePage * perPage;
+        int end = Math.min(allIds.size(), start + perPage);
         int slot = 19;
-        for (String id : arenas.mainArenaIds()) {
+        for (int i = start; i < end; i++) {
+            String id = allIds.get(i);
             slot = EventGui.nextInteriorSlot(slot, 44);
             if (slot < 0) break;
             Arena a = arenas.get(id);
             if (a == null) continue;
             boolean locked = arenas.isStructureLocked(id);
             boolean inUse = events.isArenaInUse(id);
-            Material icon = EventMode.fromInput(id).map(EventMode::icon).orElse(Material.MAP);
+            String modeKey = a.modeGroup().startsWith("duel-") ? a.modeGroup().substring("duel-".length()) : a.modeGroup();
+            Material icon = EventMode.fromInput(modeKey).map(EventMode::icon).orElse(Material.MAP);
             ItemStack card = root.button(
                     icon,
                     "<yellow><bold>" + FormatUtil.escape(a.displayName()) + "</bold></yellow>",
                     List.of(
-                            "<gray>ID:</gray> <white>" + FormatUtil.escape(id) + "</white> <dark_gray>│</dark_gray> <gray>Radius:</gray> <aqua>" + (int) a.playableRadius() + "b</aqua>",
-                            "<gray>Status:</gray> " + (inUse ? "<red>In Use</red>" : "<green>Ready</green>")
-                                    + " <dark_gray>│</dark_gray> " + (locked ? "<gold>🔒 Locked</gold>" : "<gray>Unlocked</gray>"),
+                            "<gray>ID:</gray> <white>" + FormatUtil.escape(id) + "</white> <dark_gray>│</dark_gray> <gray>Floor:</gray> <aqua>" + ((int) a.playableRadius() * 2) + "b</aqua>",
+                            "<gray>Group:</gray> <yellow>" + FormatUtil.escape(a.modeGroup()) + "</yellow> <dark_gray>│</dark_gray> " + (inUse ? "<red>In Use</red>" : "<green>Ready</green>")
+                                    + (locked ? " <gold>🔒</gold>" : ""),
                             "",
                             "<green>▶ Left-Click: Teleport Here</green>",
                             "<aqua>▶ Right-Click: Reset / Paste Arena</aqua>",
                             "<yellow>▶ Shift-Click: " + (locked ? "Unlock Build" : "Lock Custom Build") + "</yellow>"
                     ),
                     "admin-arena-card",
-                    id
+                    id + ":" + (showDuels ? "1" : "0") + ":" + safePage
             );
             if (locked) EventGui.setGlint(card);
             inv.setItem(slot++, card);
         }
 
+        // Bottom Bar: Filter Toggle, Reset Crystal Pit, Prev/Back/Next
+        inv.setItem(45, root.button(
+                showDuels ? Material.DIAMOND_SWORD : Material.IRON_SWORD,
+                showDuels ? "<aqua><bold>⚔ Showing: 1v1 Duels (" + arenas.duelArenaIds().size() + ")</bold></aqua>"
+                        : "<yellow><bold>🏟 Showing: Main/FFA (" + arenas.mainArenaIds().size() + ")</bold></yellow>",
+                List.of("<green>▶ Click to switch to " + (showDuels ? "Main/FFA Arenas" : "1v1 Duel Arenas") + "</green>"),
+                "admin-arenas-page",
+                (showDuels ? "0" : "1") + ":0"
+        ));
+        if (safePage > 0) {
+            inv.setItem(47, root.button(Material.SPECTRAL_ARROW, "<yellow><bold>◀ Previous Page</bold></yellow>",
+                    List.of("<gray>Page " + safePage + " of " + totalPages + "</gray>"),
+                    "admin-arenas-page", (showDuels ? "1" : "0") + ":" + (safePage - 1)));
+        }
         inv.setItem(49, root.button(Material.ARROW, "<yellow><bold>← Back to Admin Hub</bold></yellow>", List.of(), "open-admin", ""));
+        if (safePage + 1 < totalPages) {
+            inv.setItem(51, root.button(Material.SPECTRAL_ARROW, "<yellow><bold>Next Page ▶</bold></yellow>",
+                    List.of("<gray>Page " + (safePage + 2) + " of " + totalPages + "</gray>"),
+                    "admin-arenas-page", (showDuels ? "1" : "0") + ":" + (safePage + 1)));
+        }
+        inv.setItem(53, root.button(Material.RESPAWN_ANCHOR, "<light_purple><bold>♻ Reset Crystal FFA Pit</bold></light_purple>", List.of(
+                "<gray>Regenerate the 15-block Deep Crystal pit!</gray>",
+                "<gray>Next Auto-Reset:</gray> <yellow>" + nextReset + "</yellow>"
+        ), "reset-crystal-ffa", ""));
+
         admin.openInventory(inv);
     }
 
@@ -972,6 +1067,17 @@ final class AdminGuiPanel {
             }
             case "create-ffa", "create" -> {
                 if (!player.hasPermission("clasherevents.admin")) return true;
+                if (clickType.isShiftClick()) {
+                    EventMode.fromInput(value).ifPresent(m -> {
+                        if (m.defaultArenaId() != null && arenas.mainArenasForGroup(m.defaultArenaId()).size() > 1) {
+                            openArenaVariantPicker(player, m);
+                        } else {
+                            player.closeInventory();
+                            events.createEvent(value);
+                        }
+                    });
+                    return true;
+                }
                 if (clickType.isRightClick()) {
                     EventMode.fromInput(value).ifPresent(m -> {
                         if (m.defaultKitId() != null) root.openKitPreview(player, m.defaultKitId());
@@ -980,6 +1086,14 @@ final class AdminGuiPanel {
                 }
                 player.closeInventory();
                 events.createEvent(value);
+                return true;
+            }
+            case "create-exact" -> {
+                if (!player.hasPermission("clasherevents.admin")) return true;
+                String[] parts = value.split(":", 2);
+                player.closeInventory();
+                if (parts.length == 2 && !parts[1].isBlank()) events.createEvent(parts[0], parts[1]);
+                else events.createEvent(parts[0]);
                 return true;
             }
             case "pick-tourney-kit" -> {
@@ -1154,10 +1268,27 @@ final class AdminGuiPanel {
                 arenas.runFullSetup(player, events::isArenaInUse, clickType.isShiftClick());
                 return true;
             }
+            case "setup-hubs-only" -> {
+                if (!player.hasPermission("clasherevents.admin")) return true;
+                player.closeInventory();
+                arenas.runHubsOnlySetup(player);
+                return true;
+            }
             case "setup-arenas-only" -> {
                 if (!player.hasPermission("clasherevents.admin")) return true;
                 player.closeInventory();
                 arenas.runArenasOnlySetup(player, events::isArenaInUse);
+                return true;
+            }
+            case "admin-arenas-page" -> {
+                if (!player.hasPermission("clasherevents.admin")) return true;
+                String[] parts = value.split(":", 2);
+                boolean showDuels = parts.length >= 1 && "1".equals(parts[0]);
+                int page = 0;
+                if (parts.length >= 2) {
+                    try { page = Integer.parseInt(parts[1]); } catch (NumberFormatException ignored) {}
+                }
+                openArenasSetupGui(player, showDuels, page);
                 return true;
             }
             case "reset-crystal-ffa" -> {
@@ -1181,8 +1312,15 @@ final class AdminGuiPanel {
             }
             case "admin-arena-card" -> {
                 if (!player.hasPermission("clasherevents.admin")) return true;
+                String[] parts = value.split(":", 3);
+                String arenaId = parts[0];
+                boolean showDuels = parts.length >= 2 && "1".equals(parts[1]);
+                int page = 0;
+                if (parts.length >= 3) {
+                    try { page = Integer.parseInt(parts[2]); } catch (NumberFormatException ignored) {}
+                }
                 if (clickType.isShiftClick()) {
-                    String norm = ArenaManager.normalizeStructureId(value);
+                    String norm = ArenaManager.normalizeStructureId(arenaId);
                     if (arenas.isStructureLocked(norm)) {
                         arenas.unlockStructure(norm);
                         player.sendMessage(FormatUtil.mm("<gold><bold>CLASHER EVENTS</bold></gold> <dark_gray>»</dark_gray> <green>Unlocked <gold>" + FormatUtil.escape(norm) + "</gold>.</green>"));
@@ -1190,13 +1328,13 @@ final class AdminGuiPanel {
                         arenas.lockStructure(norm);
                         player.sendMessage(FormatUtil.mm("<gold><bold>CLASHER EVENTS</bold></gold> <dark_gray>»</dark_gray> <gold>🔒 Locked <yellow>" + FormatUtil.escape(norm) + "</yellow> against setup refreshes!</gold>"));
                     }
-                    openArenasSetupGui(player);
+                    openArenasSetupGui(player, showDuels, page);
                 } else if (clickType.isRightClick()) {
                     player.closeInventory();
-                    arenas.resetArena(player, value, events.isArenaInUse(value));
+                    arenas.resetArena(player, arenaId, events.isArenaInUse(arenaId));
                 } else {
                     player.closeInventory();
-                    arenas.teleportAdminToArena(player, value, "wave1");
+                    arenas.teleportAdminToArena(player, arenaId, "wave1");
                 }
                 return true;
             }

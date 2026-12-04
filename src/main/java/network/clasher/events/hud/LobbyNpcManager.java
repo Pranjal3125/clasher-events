@@ -34,6 +34,9 @@ import org.bukkit.persistence.PersistentDataType;
 import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 import org.bukkit.util.EulerAngle;
+import org.bukkit.util.Transformation;
+import org.joml.AxisAngle4f;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -58,7 +61,8 @@ import java.util.UUID;
  *  - EntitiesLoadEvent immediately destroys any stale persistent NPCs left over from earlier versions.
  */
 public final class LobbyNpcManager implements Listener {
-    private static final Color LABEL_BG = Color.fromARGB(175, 14, 18, 30);
+    private static final Color LABEL_BG = Color.fromARGB(120, 8, 12, 22);
+    private static final Display.Brightness FULL_BRIGHT = new Display.Brightness(15, 15);
     private static final List<String> ALL_NPC_IDS = List.of("join_event", "duel_queue", "warmup_ffa", "leaderboards");
 
     private final JavaPlugin plugin;
@@ -132,25 +136,26 @@ public final class LobbyNpcManager implements Listener {
         int lz = ArenaManager.LOBBY_ORIGIN_Z;
         if (world.getBlockAt(lx, ly + 1, lz).getType().isAir()) return;
 
-        spawnHeroNpc(world, new Location(world, lx + 0.5, ly + 2.0, lz - 2.5, 0f, 0f),
+        // 4 Elevated Symmetric Hero NPC Pedestals (y=ly+2 pedestal top -> NPC stands cleanly at y=ly+3.0 facing spawn!)
+        spawnHeroNpc(world, new Location(world, lx - 2.5, ly + 3.0, lz - 7.5, -20.5f, 0f),
                 "join_event",
                 Material.GOLDEN_HELMET, Material.GOLDEN_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.GOLDEN_BOOTS,
                 Material.NETHERITE_SWORD, Material.TOTEM_OF_UNDYING,
                 buildJoinEventLabel());
 
-        spawnHeroNpc(world, new Location(world, lx - 1.5, ly + 2.0, lz - 7.5, -10f, 0f),
+        spawnHeroNpc(world, new Location(world, lx + 3.5, ly + 3.0, lz - 7.5, 20.5f, 0f),
                 "duel_queue",
                 Material.DIAMOND_HELMET, Material.DIAMOND_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.DIAMOND_BOOTS,
                 Material.DIAMOND_SWORD, Material.SHIELD,
                 buildDuelQueueLabel());
 
-        spawnHeroNpc(world, new Location(world, lx + 2.5, ly + 2.0, lz - 7.5, 10f, 0f),
+        spawnHeroNpc(world, new Location(world, lx - 7.5, ly + 3.0, lz - 4.5, -58.0f, 0f),
                 "warmup_ffa",
                 Material.IRON_HELMET, Material.DIAMOND_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS,
                 Material.DIAMOND_AXE, Material.GOLDEN_APPLE,
                 buildWarmupFfaLabel());
 
-        spawnHeroNpc(world, new Location(world, lx + 5.5, ly + 2.0, lz - 6.5, 28f, 0f),
+        spawnHeroNpc(world, new Location(world, lx + 8.5, ly + 3.0, lz - 4.5, 58.0f, 0f),
                 "leaderboards",
                 Material.GOLDEN_HELMET, Material.GOLDEN_CHESTPLATE, Material.GOLDEN_LEGGINGS, Material.GOLDEN_BOOTS,
                 Material.NETHER_STAR, Material.WRITABLE_BOOK,
@@ -214,33 +219,33 @@ public final class LobbyNpcManager implements Listener {
                 ? events.squads().formatLabel() + " Tourney"
                 : events.eventMode().displayName();
         return switch (entryAction()) {
-            case JOIN -> "<gold><bold>⚔ JOIN EVENT</bold></gold>\n<white>" + FormatUtil.escape(modeLabel)
-                    + " • " + FormatUtil.formatDuration(events.countdownRemaining()) + "</white>\n<green>▶ Click or /event join</green>";
-            case SPECTATE -> "<gold><bold>👁 SPECTATE EVENT</bold></gold>\n<white>" + FormatUtil.escape(modeLabel)
-                    + " • LIVE</white>\n<aqua>▶ Click or /event spectate</aqua>";
-            case VOTE -> "<gold><bold>🗳 VOTE NEXT EVENT</bold></gold>\n<aqua>▶ Click to open Vote GUI</aqua>";
-            case IDLE -> "<gold><bold>✦ CLASHER EVENTS ✦</bold></gold>\n<gray>Player Hub & Modes</gray>\n<green>▶ Click to open Menu</green>";
+            case JOIN -> "<gradient:#FFD700:#FF8C00><bold>⚔ JOIN EVENT ⚔</bold></gradient>\n<white>" + FormatUtil.escape(modeLabel)
+                    + " <dark_gray>•</dark_gray> <yellow>" + FormatUtil.formatDuration(events.countdownRemaining()) + "</yellow></white>\n<green><bold>▶ CLICK TO JOIN</bold></green>";
+            case SPECTATE -> "<gradient:#FFD700:#F59E0B><bold>👁 SPECTATE LIVE 👁</bold></gradient>\n<white>" + FormatUtil.escape(modeLabel)
+                    + " <dark_gray>•</dark_gray> <red>LIVE</red></white>\n<aqua><bold>▶ CLICK TO WATCH</bold></aqua>";
+            case VOTE -> "<gradient:#38BDF8:#A855F7><bold>🗳 VOTE NEXT EVENT</bold></gradient>\n<aqua><bold>▶ CLICK TO VOTE</bold></aqua>";
+            case IDLE -> "<gradient:#FFD700:#FF8C00><bold>✦ CLASHER EVENTS ✦</bold></gradient>\n<gray>Player Hub • 51 Pro Arenas</gray>\n<green><bold>▶ CLICK FOR MENU</bold></green>";
         };
     }
 
     private String buildDuelQueueLabel() {
         int q = duels != null ? duels.totalQueuedCount() : 0;
         int fighting = duels != null ? duels.activeDuelPlayerCount() : 0;
-        return "<aqua><bold>🎯 1v1 DUEL QUEUE</bold></aqua>\n"
+        return "<gradient:#38BDF8:#22D3EE><bold>🎯 1v1 DUEL QUEUE</bold></gradient>\n"
                 + "<yellow>" + q + " Queued</yellow> <dark_gray>•</dark_gray> <green>" + fighting + " Fighting</green>\n"
-                + "<green>▶ Click to Queue 1v1!</green>";
+                + "<green><bold>▶ CLICK TO QUEUE</bold></green>";
     }
 
     private String buildWarmupFfaLabel() {
         int total = warmupFfa != null ? warmupFfa.playerCount() : 0;
-        return "<red><bold>🔥 WARMUP FFA PITS</bold></red>\n"
+        return "<gradient:#F87171:#FB923C><bold>🔥 WARMUP FFA PITS</bold></gradient>\n"
                 + "<gray>Sword & Deep Crystal Terrain</gray>\n"
                 + "<yellow>" + total + " Fighting Now</yellow>\n"
-                + "<green>▶ Click to Choose Pit!</green>";
+                + "<green><bold>▶ CLICK TO ENTER</bold></green>";
     }
 
     private String buildLeaderboardsLabel() {
-        return "<gold><bold>🏆 TOP & KIT EDITOR</bold></gold>\n"
+        return "<gradient:#FFD700:#FDE047><bold>🏆 TOP & KIT EDITOR</bold></gradient>\n"
                 + "<yellow>Click:</yellow> <white>Leaderboards</white>\n"
                 + "<aqua>Shift-Click:</aqua> <white>Kit Layout Editor</white>";
     }
@@ -282,16 +287,25 @@ public final class LobbyNpcManager implements Listener {
         });
         activeStands.put(id, spawnedStand.getUniqueId());
 
-        Location labelLoc = loc.clone().add(0.0, 2.45, 0.0);
+        Location labelLoc = loc.clone().add(0.0, 2.50, 0.0);
+        float labelScale = "join_event".equals(id) ? 1.14f : 1.06f;
+        Transformation transform = new Transformation(
+                new Vector3f(0f, 0f, 0f),
+                new AxisAngle4f(0f, 0f, 1f, 0f),
+                new Vector3f(labelScale, labelScale, labelScale),
+                new AxisAngle4f(0f, 0f, 1f, 0f)
+        );
         TextDisplay spawnedLabel = world.spawn(labelLoc, TextDisplay.class, td -> {
             td.getPersistentDataContainer().set(npcLabelKey, PersistentDataType.STRING, id);
             td.text(FormatUtil.mm(labelMini));
-            td.setBillboard(Display.Billboard.CENTER);
+            td.setBillboard(Display.Billboard.VERTICAL);
             td.setBackgroundColor(LABEL_BG);
-            if ("join_event".equals(id)) td.setBrightness(new Display.Brightness(15, 15));
+            td.setBrightness(FULL_BRIGHT);
+            td.setTransformation(transform);
+            td.setViewRange(1.4f);
             td.setShadowed(true);
             td.setSeeThrough(false);
-            td.setLineWidth(210);
+            td.setLineWidth(220);
             td.setAlignment(TextDisplay.TextAlignment.CENTER);
             td.setPersistent(false);
         });
@@ -383,8 +397,8 @@ public final class LobbyNpcManager implements Listener {
     private int[][] npcChunkCoords() {
         int lx = ArenaManager.LOBBY_ORIGIN_X;
         int lz = ArenaManager.LOBBY_ORIGIN_Z;
-        int minCx = (lx - 8) >> 4;
-        int maxCx = (lx + 8) >> 4;
+        int minCx = (lx - 12) >> 4;
+        int maxCx = (lx + 12) >> 4;
         int minCz = (lz - 12) >> 4;
         int maxCz = (lz + 2) >> 4;
         List<int[]> coords = new ArrayList<>();
@@ -412,7 +426,7 @@ public final class LobbyNpcManager implements Listener {
     private boolean isNearLobbyNpcChunk(int chunkX, int chunkZ) {
         int lx = ArenaManager.LOBBY_ORIGIN_X;
         int lz = ArenaManager.LOBBY_ORIGIN_Z;
-        return chunkX >= ((lx - 8) >> 4) && chunkX <= ((lx + 8) >> 4)
+        return chunkX >= ((lx - 12) >> 4) && chunkX <= ((lx + 12) >> 4)
                 && chunkZ >= ((lz - 12) >> 4) && chunkZ <= ((lz + 2) >> 4);
     }
 

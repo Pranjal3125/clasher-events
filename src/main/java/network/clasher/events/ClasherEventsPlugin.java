@@ -33,26 +33,64 @@ import java.util.List;
 public final class ClasherEventsPlugin extends JavaPlugin {
     private static final List<String> BUNDLED_ASSETS = List.of(
             "arenas.yml",
+            // 3 Flagship Pro Hubs
             "schematics/lobby.schem",
             "schematics/winner-podium.schem",
             "schematics/tournament-lobby.schem",
+            // 27 Grand Main / FFA Arenas (3 distinct themes per mode!)
             "schematics/nethpot.schem",
+            "schematics/nethpot-inferno.schem",
+            "schematics/nethpot-sanctum.schem",
             "schematics/axe-shield.schem",
+            "schematics/axe-shield-viking.schem",
+            "schematics/axe-shield-citadel.schem",
             "schematics/build-uhc.schem",
+            "schematics/build-uhc-oasis.schem",
+            "schematics/build-uhc-taiga.schem",
             "schematics/sword.schem",
+            "schematics/sword-sakura.schem",
+            "schematics/sword-olympus.schem",
             "schematics/uhc.schem",
+            "schematics/uhc-savanna.schem",
+            "schematics/uhc-ruins.schem",
             "schematics/crystal.schem",
+            "schematics/crystal-void.schem",
+            "schematics/crystal-aether.schem",
             "schematics/crystal-ffa.schem",
+            "schematics/crystal-ffa-mesa.schem",
+            "schematics/crystal-ffa-frost.schem",
             "schematics/smp.schem",
+            "schematics/smp-harbor.schem",
+            "schematics/smp-foundry.schem",
             "schematics/diamond-pot.schem",
+            "schematics/diamond-pot-glacier.schem",
+            "schematics/diamond-pot-cyber.schem",
+            // 24 Dedicated 1v1 Duel Arenas (3 distinct themes per kit!)
             "schematics/duel-nethpot.schem",
+            "schematics/duel-nethpot-2.schem",
+            "schematics/duel-nethpot-3.schem",
             "schematics/duel-axe-shield.schem",
+            "schematics/duel-axe-shield-2.schem",
+            "schematics/duel-axe-shield-3.schem",
             "schematics/duel-build-uhc.schem",
+            "schematics/duel-build-uhc-2.schem",
+            "schematics/duel-build-uhc-3.schem",
             "schematics/duel-sword.schem",
+            "schematics/duel-sword-2.schem",
+            "schematics/duel-sword-3.schem",
             "schematics/duel-uhc.schem",
+            "schematics/duel-uhc-2.schem",
+            "schematics/duel-uhc-3.schem",
             "schematics/duel-crystal.schem",
+            "schematics/duel-crystal-2.schem",
+            "schematics/duel-crystal-3.schem",
             "schematics/duel-smp.schem",
+            "schematics/duel-smp-2.schem",
+            "schematics/duel-smp-3.schem",
             "schematics/duel-diamond-pot.schem",
+            "schematics/duel-diamond-pot-2.schem",
+            "schematics/duel-diamond-pot-3.schem",
+            // 8 Competitive PvP Kits
             "kits/nethpot.yml",
             "kits/axe-shield.yml",
             "kits/build-uhc.yml",
@@ -154,6 +192,10 @@ public final class ClasherEventsPlugin extends JavaPlugin {
                 + kitManager.kitIds().size() + " kits, world: " + arenaManager.sharedWorldName() + ")");
     }
 
+    public static List<String> bundledAssets() {
+        return BUNDLED_ASSETS;
+    }
+
     public EssentialsHook essentialsHook() {
         return essentialsHook;
     }
@@ -219,6 +261,22 @@ public final class ClasherEventsPlugin extends JavaPlugin {
             }
         }
         if (arenaManager != null) arenaManager.load();
+        return count;
+    }
+
+    /**
+     * Re-extracts ONLY the 3 Flagship Hubs (Lobby, Tournament Hall, Winner Podium) — leaves all PvP arenas untouched!
+     */
+    public int refreshBundledHubsOnly() {
+        int count = 0;
+        for (String id : List.of("lobby", "tournament-lobby", "winner-podium")) {
+            if (arenaManager != null && arenaManager.isStructureLocked(id)) continue;
+            String resource = "schematics/" + id + ".schem";
+            if (BUNDLED_ASSETS.contains(resource)) {
+                saveResource(resource, true);
+                count++;
+            }
+        }
         return count;
     }
 

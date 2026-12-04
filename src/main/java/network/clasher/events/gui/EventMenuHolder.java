@@ -17,6 +17,7 @@ public final class EventMenuHolder implements InventoryHolder {
         ADMIN_FFA_TOURNEY,
         ADMIN_MATCH_CONTROLS,
         ADMIN_ARENAS_SETUP,
+        ADMIN_ARENA_PICKER,
         ADMIN_SETTINGS,
         EVENT_MODIFIERS,
         COUNTDOWN,

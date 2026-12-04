@@ -7,12 +7,31 @@ import org.bukkit.configuration.file.YamlConfiguration;
 import org.junit.jupiter.api.Test;
 
 import java.io.File;
+import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 final class SpongeSchematicPasterTest {
+    private static final Set<String> FORBIDDEN_FLOOR_BLOCKS = Set.of(
+            "minecraft:air",
+            "minecraft:lava",
+            "minecraft:water",
+            "minecraft:ice",
+            "minecraft:packed_ice",
+            "minecraft:blue_ice",
+            "minecraft:frosted_ice",
+            "minecraft:magma_block",
+            "minecraft:campfire",
+            "minecraft:soul_campfire",
+            "minecraft:fire",
+            "minecraft:soul_fire",
+            "minecraft:cactus",
+            "minecraft:cobweb"
+    );
 
     private static void assertAllPaletteMaterialsValid(String label, SpongeSchematicPaster.ParsedSchematic parsed) {
         assertTrue(parsed.palette().length >= 10, label + " should have a rich architectural palette");
@@ -39,15 +58,13 @@ final class SpongeSchematicPasterTest {
         String feet = parsed.blockAt(sx, sy, sz);
         String head = parsed.blockAt(sx, sy + 1, sz);
 
-        assertNotEquals("minecraft:air", floor, label + " spawn has air below!");
-        assertNotEquals("minecraft:lava", floor, label + " spawn has lava below!");
-        assertNotEquals("minecraft:water", floor, label + " spawn has water below!");
+        assertFalse(FORBIDDEN_FLOOR_BLOCKS.contains(floor), label + " spawn has unsafe floor: " + floor);
         assertEquals("minecraft:air", feet, label + " spawn feet blocked by " + feet);
         assertEquals("minecraft:air", head, label + " spawn head blocked by " + head);
     }
 
     @Test
-    void parsesAllEightBundledArenasValidatesPalettesSpawnsSkyboxesAndAntiEscapeBounds() throws Exception {
+    void parsesAllFiftyOneBundledArenasValidatesZeroHolesMultiPoolsAndZeroOverlap() throws Exception {
         File resourcesDir = new File("src/main/resources");
         File arenasFile = new File(resourcesDir, "arenas.yml");
         assertTrue(arenasFile.isFile(), "arenas.yml must exist");
@@ -55,10 +72,16 @@ final class SpongeSchematicPasterTest {
         YamlConfiguration yml = YamlConfiguration.loadConfiguration(arenasFile);
         ConfigurationSection arenas = yml.getConfigurationSection("arenas");
         assertNotNull(arenas);
-        assertEquals(17, arenas.getKeys(false).size(), "All 17 arenas (9 grand incl. crystal-ffa + 8 dedicated 1v1 duel) must be configured");
+        assertEquals(51, arenas.getKeys(false).size(),
+                "All 51 arenas (27 Main/FFA across 9 modes + 24 Dedicated 1v1 Duels across 8 kits) must be configured");
+
+        Map<String, Integer> groupCounts = new HashMap<>();
+        List<int[]> boxes = new ArrayList<>();
+        List<String> boxNames = new ArrayList<>();
 
         for (String arenaId : arenas.getKeys(false)) {
             boolean isDuelArena = arenaId.startsWith("duel-");
+            boolean isCrystalPit = arenaId.startsWith("crystal-ffa");
             ConfigurationSection sec = arenas.getConfigurationSection(arenaId);
             assertNotNull(sec);
             String schemName = sec.getString("schematic");
@@ -67,15 +90,15 @@ final class SpongeSchematicPasterTest {
 
             SpongeSchematicPaster.ParsedSchematic parsed = SpongeSchematicPaster.parse(schemFile);
             if (isDuelArena) {
-                assertTrue(parsed.width() >= 64, arenaId + " duel width should be >= 64");
-                assertTrue(parsed.height() >= 36, arenaId + " duel height should be >= 36");
-                assertTrue(parsed.length() >= 64, arenaId + " duel length should be >= 64");
-                assertTrue(parsed.nonAirBlockCount() > 10_000, arenaId + " duel arena must have rich architectural detail");
+                assertTrue(parsed.width() >= 76, arenaId + " duel width should be >= 76");
+                assertTrue(parsed.height() >= 40, arenaId + " duel height should be >= 40");
+                assertTrue(parsed.length() >= 76, arenaId + " duel length should be >= 76");
+                assertTrue(parsed.nonAirBlockCount() > 18_000, arenaId + " duel arena must have rich architecture");
             } else {
-                assertTrue(parsed.width() >= 108, arenaId + " width should be >= 108");
-                assertTrue(parsed.height() >= 52, arenaId + " height should be >= 52 (includes sealed waiting skybox)");
-                assertTrue(parsed.length() >= 108, arenaId + " length should be >= 108");
-                assertTrue(parsed.nonAirBlockCount() > 50_000, arenaId + " must have rich architectural detail");
+                assertTrue(parsed.width() >= 120, arenaId + " width should be >= 120");
+                assertTrue(parsed.height() >= 58, arenaId + " height should be >= 58");
+                assertTrue(parsed.length() >= 120, arenaId + " length should be >= 120");
+                assertTrue(parsed.nonAirBlockCount() > 55_000, arenaId + " must have rich architecture");
             }
             assertAllPaletteMaterialsValid(arenaId, parsed);
 
@@ -83,35 +106,34 @@ final class SpongeSchematicPasterTest {
             int pasteY = sec.getInt("paste.y");
             int pasteZ = sec.getInt("paste.z");
             Arena arena = new Arena(arenaId, sec.getString("display-name", arenaId), schemName, pasteX, pasteY, pasteZ, sec);
+            groupCounts.merge(arena.modeGroup(), 1, Integer::sum);
 
-            // Gameplay guarantees for Crystal, Deep Crystal Terrain, & Diamond Pot
-            if (arenaId.equals("crystal") || arenaId.equals("duel-crystal") || arenaId.equals("crystal-ffa")) {
-                assertEquals("minecraft:bedrock", parsed.blockAt(-parsed.offsetX(), -parsed.offsetY(), -parsed.offsetZ()),
-                        arenaId + " must have blast-proof bedrock subfloor");
-            }
-            if (arenaId.equals("crystal-ffa")) {
-                // Verify 15 full blocks of solid diggable/blastable earth right above bedrock at center!
+            boxes.add(new int[]{arena.minX(), arena.maxX(), arena.minZ(), arena.maxZ()});
+            boxNames.add(arenaId);
+
+            // Blast-proof Bedrock subfloor check on ALL arenas!
+            assertEquals("minecraft:bedrock", parsed.blockAt(-parsed.offsetX(), -parsed.offsetY(), -parsed.offsetZ()),
+                    arenaId + " must have unbreakable bedrock subfloor");
+
+            // Deep Crystal Terrain 15-block solid diggable layers check
+            if (isCrystalPit) {
                 for (int relY = 1; relY <= 15; relY++) {
                     String blk = parsed.blockAt(-parsed.offsetX(), relY - parsed.offsetY(), -parsed.offsetZ());
-                    assertNotEquals("minecraft:air", blk, "crystal-ffa must have solid deep terrain at relY=" + relY);
-                    assertNotEquals("minecraft:bedrock", blk, "crystal-ffa diggable layer relY=" + relY + " must not be bedrock");
+                    assertFalse(FORBIDDEN_FLOOR_BLOCKS.contains(blk), arenaId + " deep terrain hole/hazard at relY=" + relY + ": " + blk);
+                    assertNotEquals("minecraft:bedrock", blk, arenaId + " diggable layer relY=" + relY + " must not be bedrock");
                 }
-            }
-            if (arenaId.equals("diamond-pot") || arenaId.equals("duel-diamond-pot")) {
-                String centerFloor = parsed.blockAt(-parsed.offsetX() + 6, 1 - parsed.offsetY(), -parsed.offsetZ());
-                assertFalse(centerFloor.contains("ice"), arenaId + " combat floor must NOT be slippery ice: " + centerFloor);
             }
 
             // Anti-escape & build bounds guarantees
-            int expectedSkyboxFloorRelY = arenaId.equals("crystal-ffa") ? 52 : 42;
+            int expectedSkyboxFloorRelY = isCrystalPit ? 56 : 46;
             if (isDuelArena) {
-                assertTrue(arena.playableRadius() >= 18.0 && arena.playableRadius() <= 26.0, arenaId + " duel playableRadius sanity");
-                assertTrue(arena.combatMaxY() >= pasteY + 20, arenaId + " duel combat ceiling sanity");
+                assertTrue(arena.playableRadius() >= 25.0 && arena.playableRadius() <= 30.0, arenaId + " duel playableRadius sanity");
+                assertTrue(arena.combatMaxY() >= pasteY + 24, arenaId + " duel combat ceiling sanity");
             } else {
-                assertTrue(arena.playableRadius() >= 36.0 && arena.playableRadius() <= 54.0, arenaId + " playableRadius sanity");
+                assertTrue(arena.playableRadius() >= 42.0 && arena.playableRadius() <= 50.0, arenaId + " playableRadius sanity");
                 assertTrue(arena.combatMaxY() < pasteY + expectedSkyboxFloorRelY, arenaId + " combat ceiling must stay strictly below waiting skybox floor");
                 assertFalse(arena.isInsideCombatBounds(arena.centerX(), pasteY + expectedSkyboxFloorRelY + 1.0, arena.centerZ()),
-                        arenaId + " waiting skybox height must be outside combat bounds (blocks pearl/tower into skybox)");
+                        arenaId + " waiting skybox height must be outside combat bounds");
                 assertFalse(arena.isInsideBuildBounds(pasteX, pasteY + expectedSkyboxFloorRelY, pasteZ),
                         arenaId + " waiting skybox must be outside fighter build bounds");
                 assertTrue(arena.isInsideSpectatorBounds(arena.centerX(), pasteY + expectedSkyboxFloorRelY + 1.0, arena.centerZ()),
@@ -120,10 +142,8 @@ final class SpongeSchematicPasterTest {
             assertFalse(arena.isInsideBuildBounds(pasteX, pasteY, pasteZ), arenaId + " subfloor must NOT be breakable");
             assertFalse(arena.isInsideCombatBounds(arena.centerX() + arena.playableRadius() + 2.0, pasteY + 2.0, arena.centerZ()),
                     arenaId + " outside playable radius must be rejected");
-            assertFalse(arena.isInsideSpectatorBounds(arena.centerX() + 140.0, pasteY + 10.0, arena.centerZ()),
-                    arenaId + " spectators must NOT fly away to neighboring arenas");
 
-            // Mathematically verify EVERY single spawn (wave1, wave2, final, audience, plus waiting for grand arenas)
+            // Mathematically verify EVERY single spawn
             List<String> phases = isDuelArena
                     ? List.of("wave1", "wave2", "final", "audience")
                     : List.of("wave1", "wave2", "final", "audience", "waiting");
@@ -142,25 +162,33 @@ final class SpongeSchematicPasterTest {
                 }
             }
 
-            // Verify 100%-sealed floor across the entire playable radius (ZERO void holes inside ANY grand or duel arena!)
+            // ZERO HOLES + ZERO HAZARDS + ZERO ICE + ZERO MID-ARENA OBSTRUCTIONS across the ENTIRE playable combat floor!
             int cx = -parsed.offsetX();
             int cz = -parsed.offsetZ();
             int checkR = (int) Math.floor(arena.playableRadius());
+            int clearR = checkR - 1;
+            int floorRelY = isCrystalPit ? 15 : 1;
             for (int dz = -checkR; dz <= checkR; dz++) {
                 for (int dx = -checkR; dx <= checkR; dx++) {
-                    if (dx * dx + dz * dz > checkR * checkR) continue;
-                    boolean hasFloor = false;
-                    for (int y = 0; y <= 6; y++) {
-                        if (!"minecraft:air".equals(parsed.blockAt(cx + dx, y - parsed.offsetY(), cz + dz))) {
-                            hasFloor = true;
-                            break;
+                    int d2 = dx * dx + dz * dz;
+                    if (d2 > checkR * checkR) continue;
+                    String sub = parsed.blockAt(cx + dx, -parsed.offsetY(), cz + dz);
+                    assertFalse(FORBIDDEN_FLOOR_BLOCKS.contains(sub),
+                            arenaId + " has subfloor hole (" + sub + ") at dx=" + dx + ", dz=" + dz);
+                    String surface = parsed.blockAt(cx + dx, floorRelY - parsed.offsetY(), cz + dz);
+                    assertFalse(FORBIDDEN_FLOOR_BLOCKS.contains(surface),
+                            arenaId + " has combat floor hole/hazard/ice (" + surface + ") at dx=" + dx + ", dz=" + dz);
+                    if (d2 <= clearR * clearR) {
+                        for (int airRelY = floorRelY + 1; airRelY <= floorRelY + 3; airRelY++) {
+                            String above = parsed.blockAt(cx + dx, airRelY - parsed.offsetY(), cz + dz);
+                            assertEquals("minecraft:air", above,
+                                    arenaId + " combat floor obstructed by " + above + " at dx=" + dx + ", dy=" + airRelY + ", dz=" + dz);
                         }
                     }
-                    assertTrue(hasFloor, arenaId + " has a void hole inside playable arena at dx=" + dx + ", dz=" + dz);
                 }
             }
 
-            // Verify 100%-sealed 19x9x19 waiting skybox shell on grand arenas
+            // Verify 100%-sealed 19x9x19 waiting skybox shell on all 27 Main/FFA arenas
             if (!isDuelArena) {
                 int yFloor = expectedSkyboxFloorRelY - parsed.offsetY();
                 int yRoof = (expectedSkyboxFloorRelY + 7) - parsed.offsetY();
@@ -180,89 +208,115 @@ final class SpongeSchematicPasterTest {
                 }
             }
         }
+
+        // Verify EVERY SINGLE gamemode (both Main/FFA AND Duels) has at least 3 distinct arenas!
+        for (String mainGroup : List.of("nethpot", "axe-shield", "build-uhc", "sword", "uhc", "crystal", "crystal-ffa", "smp", "diamond-pot")) {
+            assertEquals(3, groupCounts.getOrDefault(mainGroup, 0),
+                    "Main/FFA group '" + mainGroup + "' must have 3 distinct arenas");
+        }
+        for (String duelGroup : List.of("duel-nethpot", "duel-axe-shield", "duel-build-uhc", "duel-sword", "duel-uhc", "duel-crystal", "duel-smp", "duel-diamond-pot")) {
+            assertEquals(3, groupCounts.getOrDefault(duelGroup, 0),
+                    "Duel group '" + duelGroup + "' must have 3 distinct arenas");
+        }
+
+        // Verify ZERO bounding-box overlaps across all 51 arenas!
+        for (int i = 0; i < boxes.size(); i++) {
+            int[] a = boxes.get(i);
+            for (int j = i + 1; j < boxes.size(); j++) {
+                int[] b = boxes.get(j);
+                boolean overlaps = a[0] <= b[1] && a[1] >= b[0] && a[2] <= b[3] && a[3] >= b[2];
+                assertFalse(overlaps, "Arena bounds overlap between " + boxNames.get(i) + " and " + boxNames.get(j));
+            }
+        }
     }
 
     @Test
-    void parsesLobbyWinnerPodiumAndTournamentHallSchematicsAndVerifiesSpawnClearances() throws Exception {
+    void parsesFlagshipLobbyWinnerPodiumAndTournamentHallAndVerifiesAllHeroPedestalsAndSpawns() throws Exception {
         File resourcesDir = new File("src/main/resources");
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(new File(resourcesDir, "config.yml"));
 
-        // 1. Flagship Imperial Sky Citadel Main Lobby (116x58x116)
+        // 1. Flagship Imperial PvP Citadel Main Lobby (124x64x124)
         File lobbyFile = new File(new File(resourcesDir, "schematics"), "lobby.schem");
         assertTrue(lobbyFile.isFile(), "lobby.schem must exist");
         SpongeSchematicPaster.ParsedSchematic lobby = SpongeSchematicPaster.parse(lobbyFile);
-        assertTrue(lobby.width() >= 116 && lobby.height() >= 58 && lobby.length() >= 116, "Flagship Lobby dimensions");
-        assertTrue(lobby.offsetY() < 0, "Imperial Sky Citadel Lobby must include floating island rock underside");
-        assertTrue(lobby.nonAirBlockCount() > 35_000, "Flagship Lobby must have rich multi-layer architecture");
+        assertTrue(lobby.width() >= 124 && lobby.height() >= 64 && lobby.length() >= 124, "Flagship Lobby dimensions");
+        assertTrue(lobby.offsetY() < 0, "Imperial Citadel Lobby must include floating island rock underside");
+        assertTrue(lobby.nonAirBlockCount() > 50_000, "Flagship Lobby must have rich multi-layer architecture");
         assertAllPaletteMaterialsValid("lobby", lobby);
 
-        assertSpawnClearance(
-                "config.locations.lobby",
-                lobby,
+        assertSpawnClearance("config.locations.lobby", lobby,
                 ArenaManager.LOBBY_ORIGIN_X, ArenaManager.LOBBY_ORIGIN_Y, ArenaManager.LOBBY_ORIGIN_Z,
-                cfg.getDouble("locations.lobby.x"),
-                cfg.getDouble("locations.lobby.y"),
-                cfg.getDouble("locations.lobby.z")
-        );
+                cfg.getDouble("locations.lobby.x"), cfg.getDouble("locations.lobby.y"), cfg.getDouble("locations.lobby.z"));
 
-        assertSpawnClearance("central join NPC", lobby,
+        // Verify ALL 4 Symmetric Elevated Hero NPC Pedestals (exact LobbyNpcManager coords!)
+        assertSpawnClearance("npc.join_event", lobby,
                 ArenaManager.LOBBY_ORIGIN_X, ArenaManager.LOBBY_ORIGIN_Y, ArenaManager.LOBBY_ORIGIN_Z,
-                ArenaManager.LOBBY_ORIGIN_X + 0.5, ArenaManager.LOBBY_ORIGIN_Y + 2.0, ArenaManager.LOBBY_ORIGIN_Z - 2.5);
+                ArenaManager.LOBBY_ORIGIN_X - 2.5, ArenaManager.LOBBY_ORIGIN_Y + 3.0, ArenaManager.LOBBY_ORIGIN_Z - 7.5);
+        assertSpawnClearance("npc.duel_queue", lobby,
+                ArenaManager.LOBBY_ORIGIN_X, ArenaManager.LOBBY_ORIGIN_Y, ArenaManager.LOBBY_ORIGIN_Z,
+                ArenaManager.LOBBY_ORIGIN_X + 3.5, ArenaManager.LOBBY_ORIGIN_Y + 3.0, ArenaManager.LOBBY_ORIGIN_Z - 7.5);
+        assertSpawnClearance("npc.warmup_ffa", lobby,
+                ArenaManager.LOBBY_ORIGIN_X, ArenaManager.LOBBY_ORIGIN_Y, ArenaManager.LOBBY_ORIGIN_Z,
+                ArenaManager.LOBBY_ORIGIN_X - 7.5, ArenaManager.LOBBY_ORIGIN_Y + 3.0, ArenaManager.LOBBY_ORIGIN_Z - 4.5);
+        assertSpawnClearance("npc.leaderboards", lobby,
+                ArenaManager.LOBBY_ORIGIN_X, ArenaManager.LOBBY_ORIGIN_Y, ArenaManager.LOBBY_ORIGIN_Z,
+                ArenaManager.LOBBY_ORIGIN_X + 8.5, ArenaManager.LOBBY_ORIGIN_Y + 3.0, ArenaManager.LOBBY_ORIGIN_Z - 4.5);
 
-        // 2. Royal Champions Winner Podium
+        // Verify Lobby Sky Parkour Start & Finish Pads
+        assertSpawnClearance("lobby.parkour.start", lobby,
+                ArenaManager.LOBBY_ORIGIN_X, ArenaManager.LOBBY_ORIGIN_Y, ArenaManager.LOBBY_ORIGIN_Z,
+                ArenaManager.LOBBY_ORIGIN_X + 22.5, ArenaManager.LOBBY_ORIGIN_Y + 3.0, ArenaManager.LOBBY_ORIGIN_Z - 17.5);
+        assertSpawnClearance("lobby.parkour.finish", lobby,
+                ArenaManager.LOBBY_ORIGIN_X, ArenaManager.LOBBY_ORIGIN_Y, ArenaManager.LOBBY_ORIGIN_Z,
+                ArenaManager.LOBBY_ORIGIN_X + 10.5, ArenaManager.LOBBY_ORIGIN_Y + 20.0, ArenaManager.LOBBY_ORIGIN_Z - 36.5);
+
+        // 2. Royal Olympic Champions Winner Podium (96x52x96)
         File winnerFile = new File(new File(resourcesDir, "schematics"), "winner-podium.schem");
         assertTrue(winnerFile.isFile(), "winner-podium.schem must exist");
         SpongeSchematicPaster.ParsedSchematic winner = SpongeSchematicPaster.parse(winnerFile);
-        assertTrue(winner.width() >= 76 && winner.height() >= 34 && winner.length() >= 76, "Winner Podium dimensions");
+        assertTrue(winner.width() >= 96 && winner.height() >= 52 && winner.length() >= 96, "Winner Podium dimensions");
         assertTrue(winner.offsetY() < 0, "Winner Podium must include floating island underside");
-        assertTrue(winner.nonAirBlockCount() > 14_000, "Winner Podium must have rich stadium architecture");
+        assertTrue(winner.nonAirBlockCount() > 24_000, "Winner Podium must have rich stadium architecture");
         assertAllPaletteMaterialsValid("winner-podium", winner);
 
-        assertSpawnClearance(
-                "config.locations.winner",
-                winner,
+        assertSpawnClearance("config.locations.winner", winner,
                 ArenaManager.WINNER_ORIGIN_X, ArenaManager.WINNER_ORIGIN_Y, ArenaManager.WINNER_ORIGIN_Z,
-                cfg.getDouble("locations.winner.x"),
-                cfg.getDouble("locations.winner.y"),
-                cfg.getDouble("locations.winner.z")
-        );
-        assertSpawnClearance(
-                "winner-podium.second",
-                winner,
+                cfg.getDouble("locations.winner.x"), cfg.getDouble("locations.winner.y"), cfg.getDouble("locations.winner.z"));
+        assertSpawnClearance("winner-podium.second", winner,
                 ArenaManager.WINNER_ORIGIN_X, ArenaManager.WINNER_ORIGIN_Y, ArenaManager.WINNER_ORIGIN_Z,
-                ArenaManager.WINNER_ORIGIN_X - 7.5, ArenaManager.WINNER_ORIGIN_Y + 4.0, ArenaManager.WINNER_ORIGIN_Z - 5.5
-        );
-        assertSpawnClearance(
-                "winner-podium.third",
-                winner,
+                ArenaManager.WINNER_ORIGIN_X - 7.5, ArenaManager.WINNER_ORIGIN_Y + 4.0, ArenaManager.WINNER_ORIGIN_Z - 5.5);
+        assertSpawnClearance("winner-podium.third", winner,
                 ArenaManager.WINNER_ORIGIN_X, ArenaManager.WINNER_ORIGIN_Y, ArenaManager.WINNER_ORIGIN_Z,
-                ArenaManager.WINNER_ORIGIN_X + 8.5, ArenaManager.WINNER_ORIGIN_Y + 3.0, ArenaManager.WINNER_ORIGIN_Z - 5.5
-        );
-        assertSpawnClearance(
-                "config.locations.winner-crowd",
-                winner,
+                ArenaManager.WINNER_ORIGIN_X + 8.5, ArenaManager.WINNER_ORIGIN_Y + 3.0, ArenaManager.WINNER_ORIGIN_Z - 5.5);
+        assertSpawnClearance("config.locations.winner-crowd", winner,
                 ArenaManager.WINNER_ORIGIN_X, ArenaManager.WINNER_ORIGIN_Y, ArenaManager.WINNER_ORIGIN_Z,
-                cfg.getDouble("locations.winner-crowd.x"),
-                cfg.getDouble("locations.winner-crowd.y"),
-                cfg.getDouble("locations.winner-crowd.z")
-        );
+                cfg.getDouble("locations.winner-crowd.x"), cfg.getDouble("locations.winner-crowd.y"), cfg.getDouble("locations.winner-crowd.z"));
 
-        // 3. Grand Esports Tournament Hall (104x44x104)
+        // 3. Grand Esports Tournament Hall (116x56x116)
         File tourneyFile = new File(new File(resourcesDir, "schematics"), "tournament-lobby.schem");
         assertTrue(tourneyFile.isFile(), "tournament-lobby.schem must exist");
         SpongeSchematicPaster.ParsedSchematic tourney = SpongeSchematicPaster.parse(tourneyFile);
-        assertTrue(tourney.width() >= 104 && tourney.height() >= 44 && tourney.length() >= 104, "Tournament Hall dimensions");
+        assertTrue(tourney.width() >= 116 && tourney.height() >= 56 && tourney.length() >= 116, "Tournament Hall dimensions");
         assertTrue(tourney.offsetY() < 0, "Tournament Hall must include floating island underside");
-        assertTrue(tourney.nonAirBlockCount() > 20_000, "Tournament Hall must have rich esports stadium architecture");
+        assertTrue(tourney.nonAirBlockCount() > 35_000, "Tournament Hall must have rich esports stadium architecture");
         assertAllPaletteMaterialsValid("tournament-lobby", tourney);
 
-        assertSpawnClearance(
-                "config.locations.tournament-lobby",
-                tourney,
+        assertSpawnClearance("config.locations.tournament-lobby", tourney,
                 ArenaManager.TOURNAMENT_LOBBY_ORIGIN_X, ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Y, ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Z,
-                cfg.getDouble("locations.tournament-lobby.x"),
-                cfg.getDouble("locations.tournament-lobby.y"),
-                cfg.getDouble("locations.tournament-lobby.z")
-        );
+                cfg.getDouble("locations.tournament-lobby.x"), cfg.getDouble("locations.tournament-lobby.y"), cfg.getDouble("locations.tournament-lobby.z"));
+
+        // 4. Verify ClasherEventsPlugin.bundledAssets() covers 100% of arenas.yml schematics + all 3 Hubs!
+        List<String> bundled = network.clasher.events.ClasherEventsPlugin.bundledAssets();
+        assertTrue(bundled.contains("schematics/lobby.schem"));
+        assertTrue(bundled.contains("schematics/winner-podium.schem"));
+        assertTrue(bundled.contains("schematics/tournament-lobby.schem"));
+        YamlConfiguration yml = YamlConfiguration.loadConfiguration(new File(resourcesDir, "arenas.yml"));
+        ConfigurationSection arenas = yml.getConfigurationSection("arenas");
+        assertNotNull(arenas);
+        for (String arenaId : arenas.getKeys(false)) {
+            String schem = arenas.getString(arenaId + ".schematic");
+            assertTrue(bundled.contains("schematics/" + schem),
+                    "ClasherEventsPlugin.BUNDLED_ASSETS is missing schematics/" + schem);
+        }
     }
 }

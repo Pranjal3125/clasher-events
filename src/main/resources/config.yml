@@ -1,5 +1,5 @@
 # ==============================================================================
-# Clasher Events v2.8.0 Configuration
+# Clasher Events v3.0.0 Configuration
 # ==============================================================================
 # Zero-dependency plug-and-play PvP tournament & events engine.
 # WorldEdit, WorldGuard, PlaceholderAPI, and EssentialsX are 100% optional!
@@ -42,7 +42,7 @@ audience-correct-prediction-points: 10
 arenas:
   auto-paste-on-first-use: true
   auto-reset-after-match: true
-  paste-blocks-per-tick: 2500
+  paste-blocks-per-tick: 4000
   rollback-blocks-per-tick: 300
 
 # Live HUD (Adventure BossBar, Flicker-Free Scoreboard, Below-Name HP, Tablist, Hit ActionBar, Titles).
@@ -97,13 +97,13 @@ world-border:
   dynamic-shrink-seconds: 25
   damage-per-second: 2.0
   wave1:
-    size: 84
+    size: 86
     shrink-seconds: 60
   wave2:
-    size: 52
+    size: 56
     shrink-seconds: 60
   final:
-    size: 26
+    size: 28
     shrink-seconds: 30
 
 # Player-initiated casual 1v1 duels (/event duel <player>) with automatic Admin Event Priority Override!
@@ -230,7 +230,7 @@ locations:
     pitch: 0.0
 
 lobby-protection:
-  radius: 46
+  radius: 62
   catch-void-fall: true
   give-lobby-hotbar: true
   parkour-timer: true

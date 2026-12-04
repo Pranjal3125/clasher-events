@@ -1,20 +1,40 @@
 <div align="center">
 
-# Clasher Events `v2.8.0`
+# Clasher Events `v3.0.0`
 
 ### Zero-Dependency Pro Competitive PvP Tournament & Events Engine for Paper 26.2+
 
-A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — featuring **Modular Admin Control Hub with 8 Dedicated Sub-GUIs (`/ce`)**, **FFA Squads Tournaments (`Solo / Duo / Trio / Squad` Battle Royale)** alongside **Bracket Tournaments (`1v1 / 2v2 / 3v3 / 4v4`) with Live "Up Next" Matchup Queue**, **Refined Player Event Hub (`/event`), Party GUI & Match History GUI**, **Full EssentialsX / EssentialsSpawn Compatibility**, **Esports Gradient Scoreboards, Tablist & Warmup FFA HUD**, **Dual 24/7 Warmup FFA Pits**, **Multi-Slot 1v1 Auto-Queue & Casual Party Duels**, **Real Synced Shrinking WorldBorders**, **native Paper 3D Holograms & Clickable Lobby NPCs**, **pure-Java Sponge `.schem` auto-pasting**, and **tick-batched rollback**.
+A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — featuring **54 Mathematically Verified Pro PvP Structures (3 Flagship Hubs + 27 Main/FFA Arenas + 24 Dedicated 1v1 Duel Arenas — 3 Distinct Themes Per Mode, ZERO Holes!)**, **Next-Gen 3D Floating Trophy Holograms (`TextDisplay` + Enchanted `ItemDisplay`)**, **4 Elevated Hero Pedestal Lobby NPCs**, **Zero-GC Streaming Schematic Paster**, **Modular Admin Hub + Paginated 51-Arena Manager + Map Variant Picker**, **FFA Squads Tournaments (`Solo / Duo / Trio / Squad`)**, **Bracket Tournaments (`1v1–4v4`) with Live "Up Next" Queue**, and **Full EssentialsX / EssentialsSpawn Compatibility**.
 
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
 ![Paper](https://img.shields.io/badge/Paper-26.2%2B-38bdf8)
 ![Dependencies](https://img.shields.io/badge/Required%20Deps-Zero-10b981)
 ![Tests](https://img.shields.io/badge/JUnit%205-tests-brightgreen)
-![Release](https://img.shields.io/badge/Version-2.8.0-a855f7)
+![Release](https://img.shields.io/badge/Version-3.0.0-a855f7)
 
 [Source](https://github.com/Pranjal3125/clasher-events) · [Releases](https://github.com/Pranjal3125/clasher-events/releases) · [Issues](https://github.com/Pranjal3125/clasher-events/issues)
 
 </div>
+
+## What's New in v3.0.0 — Massive Pro PvP Architecture, 51 Multi-Theme Arenas & 3D Hologram Overhaul
+
+- **51 Pro PvP Arenas — 3 Distinct Themes Per Game Mode (Main/FFA AND 1v1 Duels!)**:
+  - **27 Grand Main / FFA Arenas (`120×58×120`, 88-block wide hole-free combat deck!)**: 3 unique themes for every single mode — *NethPot* (Obsidian Cathedral, Crimson Basalt Fortress, Soulflame Sanctum), *Sword* (Grand Colosseum, Imperial Sakura Dojo, Olympus Marble Temple), *Crystal Flat* (End Rift Sanctum, Obsidian Monolith Ring, Amethyst Astral Dome), *Crystal Terrain 15-Block Bedrock Pits* (Emerald Pit, Red Mesa Pit, Arctic Tundra Pit), *Build UHC* (Emerald Meadow, Sunburst Oasis, Nordic Pine Basin), *Axe & Shield* (Ironkeep Bastion, Valhalla Mead Hall, Frosthold Citadel), *UHC* (Alpine Timber Valley, Golden Savanna Canyon, Jungle Temple Ruins), *SMP* (Royal Citadel Plaza, Grand Harbor Courtyard, Copper Steampunk Foundry), and *Diamond Pot* (Atlantis Palace, Crystal Glacier Hall, Neon Prism Arena).
+  - **24 Dedicated 1v1 Duel Arenas (`76×40×76`, 54-block wide flat combat deck!)**: 3 matching themed duel arenas per kit (`duel-<kit>`, `duel-<kit>-2`, `duel-<kit>-3`) with automatic non-repeating rotation and 24-slot concurrent duel capacity!
+  - **Mathematically Verified ZERO Holes & Pro Sightlines**: Automated build-time + JUnit 5 verification proves zero air/lava/water holes, zero slippery ice, zero tripping floor clutter, and zero mid-arena obstructing pillars inside every single combat arena, plus zero overlapping 3D bounds across all 54 structures.
+- **3 Rebuilt Flagship Hubs (`100x` Visual Upgrade)**:
+  - **Imperial Sky Citadel Main Lobby (`124×64×124`)**: Hole-free marble/deepslate/gold plaza, 4 symmetric elevated **Hero NPC Pedestals**, dedicated West/East Marble Leaderboard Pavilions, 36-block Enchanted Sword Gate, walled fountains, cherry-blossom gardens, and verified Sky Parkour.
+  - **Grand Esports Tournament Hall (`116×56×116`)**: Championship stage with sculpted giant 3D Golden Trophy Cup, 4 color-coded Squad Staging Pavilions, and 12-ribbed dome.
+  - **Royal Olympic Winner Podium (`96×52×96`)**: Monumental #1 Gold / #2 Silver / #3 Bronze stage with towering Triumph Arch, sculpted Victory Crown, and 6-tier crowd amphitheater.
+- **Next-Gen Native 3D Holograms & Floating Trophies (Zero External Plugins)**:
+  - Upgraded `HologramManager` & `LobbyNpcManager` with upright `Billboard.VERTICAL`, custom `Transformation` scaling (`1.36x` marquees, `1.12x` boards), sleek translucent dark-glass panels, full `Brightness(15,15)`, gradient typography, and **enchanted floating 3D `ItemDisplay` trophies/weapons** above every board!
+- **Multi-Arena Engine, Paginated Admin GUI & Bug Fixes**:
+  - Automatic non-repeating arena rotation per mode + **Shift-Click Map Variant Picker** in Admin FFA GUI + `/ce create <mode> <arena>` override + **Paginated 51-Arena Setup GUI** (Main/Duel filter) + `/ce setup hubs` command.
+  - **Zero-GC Streaming `SpongeSchematicPaster`** (eliminates 40+ MB temporary `long[]` allocations per schematic!), fixed multi-arena destructible detection (`isDestructibleCurrentMatch`), fixed Random Kit variant kit resolution, and added Winner Podium void-fall protection.
+
+> **Upgrading from v2.x to v3.0.0:** Replace the JAR, restart, and run **`/ce setup refresh`** (or `/ce setup hubs` + `/ce setup arenas`) so all 54 brand-new builds, holograms, and NPC pedestals paste cleanly into your event world!
+
+---
 
 ## What's New in v2.8.0
 

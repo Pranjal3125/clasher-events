@@ -1,194 +1,361 @@
 arenas:
   nethpot:
-    display-name: NethPot - Gothic Nether Citadel
+    display-name: NethPot - Obsidian Cathedral
+    group: nethpot
+    kit: nethpot
     schematic: nethpot.schem
     paste:
       x: 0
       y: 80
       z: 0
     bounds:
-      min-x: -66
+      min-x: -62
       min-y: 79
-      min-z: -66
-      max-x: 66
-      max-y: 134
-      max-z: 66
-      combat-max-y: 116
-      playable-radius: 52
+      min-z: -62
+      max-x: 62
+      max-y: 140
+      max-z: 62
+      combat-max-y: 118
+      playable-radius: 44
     spawns:
       wave1:
-      - x: 30.5
+      - x: 34.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 21.5
+      - x: 31.5
         y: 82
-        z: 21.5
+        z: 13.5
+        yaw: -112.8
+      - x: 24.5
+        y: 82
+        z: 24.5
+        yaw: -135.0
+      - x: 13.5
+        y: 82
+        z: 31.5
+        yaw: -157.2
+      - x: 0.5
+        y: 82
+        z: 34.5
+        yaw: 180.0
+      - x: -12.5
+        y: 82
+        z: 31.5
+        yaw: 157.2
+      - x: -23.5
+        y: 82
+        z: 24.5
+        yaw: 135.0
+      - x: -30.5
+        y: 82
+        z: 13.5
+        yaw: 112.8
+      - x: -33.5
+        y: 82
+        z: 0.5
+        yaw: 90.0
+      - x: -30.5
+        y: 82
+        z: -12.5
+        yaw: 67.2
+      - x: -23.5
+        y: 82
+        z: -23.5
+        yaw: 45.0
+      - x: -12.5
+        y: 82
+        z: -30.5
+        yaw: 22.8
+      - x: 0.5
+        y: 82
+        z: -33.5
+        yaw: 0.0
+      - x: 13.5
+        y: 82
+        z: -30.5
+        yaw: -22.8
+      - x: 24.5
+        y: 82
+        z: -23.5
+        yaw: -45.0
+      - x: 31.5
+        y: 82
+        z: -12.5
+        yaw: -67.2
+      wave2:
+      - x: 22.5
+        y: 82
+        z: 0.5
+        yaw: -90.0
+      - x: 16.5
+        y: 82
+        z: 16.5
         yaw: -135.0
       - x: 0.5
         y: 82
-        z: 30.5
+        z: 22.5
         yaw: 180.0
-      - x: -20.5
+      - x: -15.5
         y: 82
-        z: 21.5
+        z: 16.5
         yaw: 135.0
-      - x: -29.5
+      - x: -21.5
         y: 82
         z: 0.5
         yaw: 90.0
-      - x: -20.5
+      - x: -15.5
         y: 82
-        z: -20.5
+        z: -15.5
         yaw: 45.0
       - x: 0.5
         y: 82
-        z: -29.5
+        z: -21.5
         yaw: 0.0
-      - x: 21.5
+      - x: 16.5
         y: 82
-        z: -20.5
+        z: -15.5
         yaw: -45.0
-      wave2:
-      - x: 18.5
-        y: 82
-        z: 0.5
-        yaw: -90.0
-      - x: 0.5
-        y: 82
-        z: 18.5
-        yaw: 180.0
-      - x: -17.5
-        y: 82
-        z: 0.5
-        yaw: 90.0
-      - x: 0.5
-        y: 82
-        z: -17.5
-        yaw: 0.0
       final:
-      - x: -9.5
+      - x: -13.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 10.5
+      - x: 14.5
         y: 82
         z: 0.5
         yaw: 90.0
       audience:
       - x: 0.5
-        y: 92
-        z: -31.5
+        y: 93
+        z: -46.5
         yaw: 0.0
       waiting:
       - x: 0.5
-        y: 123
+        y: 127
         z: 0.5
         yaw: 0.0
   axe-shield:
-    display-name: Axe & Shield - Ironkeep Castle
+    display-name: Axe & Shield - Ironkeep Bastion
+    group: axe-shield
+    kit: axe-shield
     schematic: axe-shield.schem
     paste:
       x: 300
       y: 80
       z: 0
     bounds:
-      min-x: 244
+      min-x: 238
       min-y: 79
-      min-z: -56
-      max-x: 356
-      max-y: 134
-      max-z: 56
-      combat-max-y: 116
-      playable-radius: 38
+      min-z: -62
+      max-x: 362
+      max-y: 140
+      max-z: 62
+      combat-max-y: 118
+      playable-radius: 44
     spawns:
       wave1:
-      - x: 324.5
+      - x: 334.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 317.5
+      - x: 331.5
         y: 82
-        z: 17.5
+        z: 13.5
+        yaw: -112.8
+      - x: 324.5
+        y: 82
+        z: 24.5
+        yaw: -135.0
+      - x: 313.5
+        y: 82
+        z: 31.5
+        yaw: -157.2
+      - x: 300.5
+        y: 82
+        z: 34.5
+        yaw: 180.0
+      - x: 287.5
+        y: 82
+        z: 31.5
+        yaw: 157.2
+      - x: 276.5
+        y: 82
+        z: 24.5
+        yaw: 135.0
+      - x: 269.5
+        y: 82
+        z: 13.5
+        yaw: 112.8
+      - x: 266.5
+        y: 82
+        z: 0.5
+        yaw: 90.0
+      - x: 269.5
+        y: 82
+        z: -12.5
+        yaw: 67.2
+      - x: 276.5
+        y: 82
+        z: -23.5
+        yaw: 45.0
+      - x: 287.5
+        y: 82
+        z: -30.5
+        yaw: 22.8
+      - x: 300.5
+        y: 82
+        z: -33.5
+        yaw: 0.0
+      - x: 313.5
+        y: 82
+        z: -30.5
+        yaw: -22.8
+      - x: 324.5
+        y: 82
+        z: -23.5
+        yaw: -45.0
+      - x: 331.5
+        y: 82
+        z: -12.5
+        yaw: -67.2
+      wave2:
+      - x: 322.5
+        y: 82
+        z: 0.5
+        yaw: -90.0
+      - x: 316.5
+        y: 82
+        z: 16.5
         yaw: -135.0
       - x: 300.5
         y: 82
-        z: 24.5
+        z: 22.5
         yaw: 180.0
-      - x: 283.5
+      - x: 284.5
         y: 82
-        z: 17.5
+        z: 16.5
         yaw: 135.0
-      - x: 276.5
+      - x: 278.5
         y: 82
         z: 0.5
         yaw: 90.0
-      - x: 283.5
+      - x: 284.5
         y: 82
-        z: -16.5
+        z: -15.5
         yaw: 45.0
       - x: 300.5
         y: 82
-        z: -23.5
+        z: -21.5
         yaw: 0.0
-      - x: 317.5
+      - x: 316.5
         y: 82
-        z: -16.5
+        z: -15.5
         yaw: -45.0
-      wave2:
-      - x: 315.5
-        y: 82
-        z: 0.5
-        yaw: -90.0
-      - x: 300.5
-        y: 82
-        z: 15.5
-        yaw: 180.0
-      - x: 285.5
-        y: 82
-        z: 0.5
-        yaw: 90.0
-      - x: 300.5
-        y: 82
-        z: -14.5
-        yaw: 0.0
       final:
-      - x: 292.5
+      - x: 286.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 308.5
+      - x: 314.5
         y: 82
         z: 0.5
         yaw: 90.0
       audience:
       - x: 300.5
-        y: 92
-        z: -28.5
+        y: 93
+        z: -46.5
         yaw: 0.0
       waiting:
       - x: 300.5
-        y: 123
+        y: 127
         z: 0.5
         yaw: 0.0
   build-uhc:
-    display-name: Build UHC - Verdant Valley
+    display-name: Build UHC - Emerald Meadow
+    group: build-uhc
+    kit: build-uhc
     schematic: build-uhc.schem
     paste:
       x: 600
       y: 80
       z: 0
     bounds:
-      min-x: 542
+      min-x: 538
       min-y: 79
-      min-z: -58
-      max-x: 658
-      max-y: 134
-      max-z: 58
-      combat-max-y: 116
-      playable-radius: 42
+      min-z: -62
+      max-x: 662
+      max-y: 140
+      max-z: 62
+      combat-max-y: 118
+      playable-radius: 44
     spawns:
       wave1:
+      - x: 634.5
+        y: 82
+        z: 0.5
+        yaw: -90.0
+      - x: 631.5
+        y: 82
+        z: 13.5
+        yaw: -112.8
+      - x: 624.5
+        y: 82
+        z: 24.5
+        yaw: -135.0
+      - x: 613.5
+        y: 82
+        z: 31.5
+        yaw: -157.2
+      - x: 600.5
+        y: 82
+        z: 34.5
+        yaw: 180.0
+      - x: 587.5
+        y: 82
+        z: 31.5
+        yaw: 157.2
+      - x: 576.5
+        y: 82
+        z: 24.5
+        yaw: 135.0
+      - x: 569.5
+        y: 82
+        z: 13.5
+        yaw: 112.8
+      - x: 566.5
+        y: 82
+        z: 0.5
+        yaw: 90.0
+      - x: 569.5
+        y: 82
+        z: -12.5
+        yaw: 67.2
+      - x: 576.5
+        y: 82
+        z: -23.5
+        yaw: 45.0
+      - x: 587.5
+        y: 82
+        z: -30.5
+        yaw: 22.8
+      - x: 600.5
+        y: 82
+        z: -33.5
+        yaw: 0.0
+      - x: 613.5
+        y: 82
+        z: -30.5
+        yaw: -22.8
+      - x: 624.5
+        y: 82
+        z: -23.5
+        yaw: -45.0
+      - x: 631.5
+        y: 82
+        z: -12.5
+        yaw: -67.2
+      wave2:
       - x: 622.5
         y: 82
         z: 0.5
@@ -221,1019 +388,4918 @@ arenas:
         y: 82
         z: -15.5
         yaw: -45.0
-      wave2:
-      - x: 614.5
-        y: 82
-        z: 0.5
-        yaw: -90.0
-      - x: 600.5
-        y: 82
-        z: 14.5
-        yaw: 180.0
+      final:
       - x: 586.5
         y: 82
         z: 0.5
-        yaw: 90.0
-      - x: 600.5
-        y: 82
-        z: -13.5
-        yaw: 0.0
-      final:
-      - x: 592.5
-        y: 82
-        z: 0.5
         yaw: -90.0
-      - x: 608.5
+      - x: 614.5
         y: 82
         z: 0.5
         yaw: 90.0
       audience:
       - x: 600.5
-        y: 94
-        z: -28.5
+        y: 93
+        z: -46.5
         yaw: 0.0
       waiting:
       - x: 600.5
-        y: 123
+        y: 127
         z: 0.5
         yaw: 0.0
   sword:
-    display-name: Sword - Grand Roman Colosseum
+    display-name: Sword - Grand Colosseum
+    group: sword
+    kit: sword
     schematic: sword.schem
     paste:
       x: 900
       y: 80
       z: 0
     bounds:
-      min-x: 842
+      min-x: 838
       min-y: 79
-      min-z: -58
-      max-x: 958
-      max-y: 134
-      max-z: 58
-      combat-max-y: 116
-      playable-radius: 42
+      min-z: -62
+      max-x: 962
+      max-y: 140
+      max-z: 62
+      combat-max-y: 118
+      playable-radius: 44
     spawns:
       wave1:
-      - x: 924.5
+      - x: 934.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 917.5
+      - x: 931.5
         y: 82
-        z: 17.5
+        z: 13.5
+        yaw: -112.8
+      - x: 924.5
+        y: 82
+        z: 24.5
+        yaw: -135.0
+      - x: 913.5
+        y: 82
+        z: 31.5
+        yaw: -157.2
+      - x: 900.5
+        y: 82
+        z: 34.5
+        yaw: 180.0
+      - x: 887.5
+        y: 82
+        z: 31.5
+        yaw: 157.2
+      - x: 876.5
+        y: 82
+        z: 24.5
+        yaw: 135.0
+      - x: 869.5
+        y: 82
+        z: 13.5
+        yaw: 112.8
+      - x: 866.5
+        y: 82
+        z: 0.5
+        yaw: 90.0
+      - x: 869.5
+        y: 82
+        z: -12.5
+        yaw: 67.2
+      - x: 876.5
+        y: 82
+        z: -23.5
+        yaw: 45.0
+      - x: 887.5
+        y: 82
+        z: -30.5
+        yaw: 22.8
+      - x: 900.5
+        y: 82
+        z: -33.5
+        yaw: 0.0
+      - x: 913.5
+        y: 82
+        z: -30.5
+        yaw: -22.8
+      - x: 924.5
+        y: 82
+        z: -23.5
+        yaw: -45.0
+      - x: 931.5
+        y: 82
+        z: -12.5
+        yaw: -67.2
+      wave2:
+      - x: 922.5
+        y: 82
+        z: 0.5
+        yaw: -90.0
+      - x: 916.5
+        y: 82
+        z: 16.5
         yaw: -135.0
       - x: 900.5
         y: 82
-        z: 24.5
+        z: 22.5
         yaw: 180.0
-      - x: 883.5
+      - x: 884.5
         y: 82
-        z: 17.5
+        z: 16.5
         yaw: 135.0
-      - x: 876.5
+      - x: 878.5
         y: 82
         z: 0.5
         yaw: 90.0
-      - x: 883.5
+      - x: 884.5
         y: 82
-        z: -16.5
+        z: -15.5
         yaw: 45.0
       - x: 900.5
         y: 82
-        z: -23.5
+        z: -21.5
         yaw: 0.0
-      - x: 917.5
+      - x: 916.5
         y: 82
-        z: -16.5
+        z: -15.5
         yaw: -45.0
-      wave2:
-      - x: 915.5
-        y: 82
-        z: 0.5
-        yaw: -90.0
-      - x: 900.5
-        y: 82
-        z: 15.5
-        yaw: 180.0
-      - x: 885.5
-        y: 82
-        z: 0.5
-        yaw: 90.0
-      - x: 900.5
-        y: 82
-        z: -14.5
-        yaw: 0.0
       final:
-      - x: 892.5
+      - x: 886.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 908.5
+      - x: 914.5
         y: 82
         z: 0.5
         yaw: 90.0
       audience:
       - x: 900.5
-        y: 91
-        z: -27.5
+        y: 93
+        z: -46.5
         yaw: 0.0
       waiting:
       - x: 900.5
-        y: 123
+        y: 127
         z: 0.5
         yaw: 0.0
   uhc:
-    display-name: UHC - Alpine Wild Frontier
+    display-name: UHC - Alpine Timber Valley
+    group: uhc
+    kit: uhc
     schematic: uhc.schem
     paste:
       x: 1200
       y: 80
       z: 0
     bounds:
-      min-x: 1142
+      min-x: 1138
       min-y: 79
-      min-z: -58
-      max-x: 1258
-      max-y: 134
-      max-z: 58
-      combat-max-y: 116
-      playable-radius: 42
+      min-z: -62
+      max-x: 1262
+      max-y: 140
+      max-z: 62
+      combat-max-y: 118
+      playable-radius: 44
     spawns:
       wave1:
-      - x: 1224.5
+      - x: 1234.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 1217.5
+      - x: 1231.5
         y: 82
-        z: 17.5
+        z: 13.5
+        yaw: -112.8
+      - x: 1224.5
+        y: 82
+        z: 24.5
+        yaw: -135.0
+      - x: 1213.5
+        y: 82
+        z: 31.5
+        yaw: -157.2
+      - x: 1200.5
+        y: 82
+        z: 34.5
+        yaw: 180.0
+      - x: 1187.5
+        y: 82
+        z: 31.5
+        yaw: 157.2
+      - x: 1176.5
+        y: 82
+        z: 24.5
+        yaw: 135.0
+      - x: 1169.5
+        y: 82
+        z: 13.5
+        yaw: 112.8
+      - x: 1166.5
+        y: 82
+        z: 0.5
+        yaw: 90.0
+      - x: 1169.5
+        y: 82
+        z: -12.5
+        yaw: 67.2
+      - x: 1176.5
+        y: 82
+        z: -23.5
+        yaw: 45.0
+      - x: 1187.5
+        y: 82
+        z: -30.5
+        yaw: 22.8
+      - x: 1200.5
+        y: 82
+        z: -33.5
+        yaw: 0.0
+      - x: 1213.5
+        y: 82
+        z: -30.5
+        yaw: -22.8
+      - x: 1224.5
+        y: 82
+        z: -23.5
+        yaw: -45.0
+      - x: 1231.5
+        y: 82
+        z: -12.5
+        yaw: -67.2
+      wave2:
+      - x: 1222.5
+        y: 82
+        z: 0.5
+        yaw: -90.0
+      - x: 1216.5
+        y: 82
+        z: 16.5
         yaw: -135.0
       - x: 1200.5
         y: 82
-        z: 24.5
+        z: 22.5
         yaw: 180.0
-      - x: 1183.5
+      - x: 1184.5
         y: 82
-        z: 17.5
+        z: 16.5
         yaw: 135.0
-      - x: 1176.5
+      - x: 1178.5
         y: 82
         z: 0.5
         yaw: 90.0
-      - x: 1183.5
+      - x: 1184.5
         y: 82
-        z: -16.5
+        z: -15.5
         yaw: 45.0
       - x: 1200.5
         y: 82
-        z: -23.5
+        z: -21.5
         yaw: 0.0
-      - x: 1217.5
+      - x: 1216.5
         y: 82
-        z: -16.5
+        z: -15.5
         yaw: -45.0
-      wave2:
-      - x: 1215.5
-        y: 82
-        z: 0.5
-        yaw: -90.0
-      - x: 1200.5
-        y: 82
-        z: 15.5
-        yaw: 180.0
-      - x: 1185.5
-        y: 82
-        z: 0.5
-        yaw: 90.0
-      - x: 1200.5
-        y: 82
-        z: -14.5
-        yaw: 0.0
       final:
-      - x: 1192.5
+      - x: 1186.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 1208.5
+      - x: 1214.5
         y: 82
         z: 0.5
         yaw: 90.0
       audience:
       - x: 1200.5
-        y: 94
-        z: -30.5
+        y: 93
+        z: -46.5
         yaw: 0.0
       waiting:
       - x: 1200.5
-        y: 123
+        y: 127
         z: 0.5
         yaw: 0.0
   crystal:
-    display-name: Crystal - End Rift Spires (Flat)
+    display-name: Crystal - End Rift Sanctum
+    group: crystal
+    kit: crystal
     schematic: crystal.schem
     paste:
       x: 1600
       y: 80
       z: 0
     bounds:
-      min-x: 1542
+      min-x: 1538
       min-y: 79
-      min-z: -58
-      max-x: 1658
-      max-y: 134
-      max-z: 58
-      combat-max-y: 116
-      playable-radius: 42
+      min-z: -62
+      max-x: 1662
+      max-y: 140
+      max-z: 62
+      combat-max-y: 118
+      playable-radius: 44
     spawns:
       wave1:
-      - x: 1626.5
+      - x: 1634.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 1618.5
+      - x: 1631.5
         y: 82
-        z: 18.5
+        z: 13.5
+        yaw: -112.8
+      - x: 1624.5
+        y: 82
+        z: 24.5
+        yaw: -135.0
+      - x: 1613.5
+        y: 82
+        z: 31.5
+        yaw: -157.2
+      - x: 1600.5
+        y: 82
+        z: 34.5
+        yaw: 180.0
+      - x: 1587.5
+        y: 82
+        z: 31.5
+        yaw: 157.2
+      - x: 1576.5
+        y: 82
+        z: 24.5
+        yaw: 135.0
+      - x: 1569.5
+        y: 82
+        z: 13.5
+        yaw: 112.8
+      - x: 1566.5
+        y: 82
+        z: 0.5
+        yaw: 90.0
+      - x: 1569.5
+        y: 82
+        z: -12.5
+        yaw: 67.2
+      - x: 1576.5
+        y: 82
+        z: -23.5
+        yaw: 45.0
+      - x: 1587.5
+        y: 82
+        z: -30.5
+        yaw: 22.8
+      - x: 1600.5
+        y: 82
+        z: -33.5
+        yaw: 0.0
+      - x: 1613.5
+        y: 82
+        z: -30.5
+        yaw: -22.8
+      - x: 1624.5
+        y: 82
+        z: -23.5
+        yaw: -45.0
+      - x: 1631.5
+        y: 82
+        z: -12.5
+        yaw: -67.2
+      wave2:
+      - x: 1622.5
+        y: 82
+        z: 0.5
+        yaw: -90.0
+      - x: 1616.5
+        y: 82
+        z: 16.5
         yaw: -135.0
       - x: 1600.5
         y: 82
-        z: 26.5
-        yaw: 180.0
-      - x: 1582.5
-        y: 82
-        z: 18.5
-        yaw: 135.0
-      - x: 1574.5
-        y: 82
-        z: 0.5
-        yaw: 90.0
-      - x: 1582.5
-        y: 82
-        z: -17.5
-        yaw: 45.0
-      - x: 1600.5
-        y: 82
-        z: -25.5
-        yaw: 0.0
-      - x: 1618.5
-        y: 82
-        z: -17.5
-        yaw: -45.0
-      wave2:
-      - x: 1616.5
-        y: 82
-        z: 0.5
-        yaw: -90.0
-      - x: 1600.5
-        y: 82
-        z: 16.5
+        z: 22.5
         yaw: 180.0
       - x: 1584.5
         y: 82
+        z: 16.5
+        yaw: 135.0
+      - x: 1578.5
+        y: 82
         z: 0.5
         yaw: 90.0
-      - x: 1600.5
+      - x: 1584.5
         y: 82
         z: -15.5
+        yaw: 45.0
+      - x: 1600.5
+        y: 82
+        z: -21.5
         yaw: 0.0
+      - x: 1616.5
+        y: 82
+        z: -15.5
+        yaw: -45.0
       final:
-      - x: 1592.5
+      - x: 1586.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 1608.5
+      - x: 1614.5
         y: 82
         z: 0.5
         yaw: 90.0
       audience:
       - x: 1600.5
-        y: 92
-        z: -30.5
+        y: 93
+        z: -46.5
         yaw: 0.0
       waiting:
       - x: 1600.5
-        y: 123
+        y: 127
         z: 0.5
         yaw: 0.0
   smp:
-    display-name: SMP - Fallen Cathedral
+    display-name: SMP - Royal Citadel Plaza
+    group: smp
+    kit: smp
     schematic: smp.schem
     paste:
       x: 1900
       y: 80
       z: 0
     bounds:
-      min-x: 1842
+      min-x: 1838
       min-y: 79
-      min-z: -58
-      max-x: 1958
-      max-y: 134
-      max-z: 58
-      combat-max-y: 116
-      playable-radius: 41
+      min-z: -62
+      max-x: 1962
+      max-y: 140
+      max-z: 62
+      combat-max-y: 118
+      playable-radius: 44
     spawns:
       wave1:
-      - x: 1926.5
+      - x: 1934.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 1918.5
+      - x: 1931.5
         y: 82
-        z: 18.5
+        z: 13.5
+        yaw: -112.8
+      - x: 1924.5
+        y: 82
+        z: 24.5
+        yaw: -135.0
+      - x: 1913.5
+        y: 82
+        z: 31.5
+        yaw: -157.2
+      - x: 1900.5
+        y: 82
+        z: 34.5
+        yaw: 180.0
+      - x: 1887.5
+        y: 82
+        z: 31.5
+        yaw: 157.2
+      - x: 1876.5
+        y: 82
+        z: 24.5
+        yaw: 135.0
+      - x: 1869.5
+        y: 82
+        z: 13.5
+        yaw: 112.8
+      - x: 1866.5
+        y: 82
+        z: 0.5
+        yaw: 90.0
+      - x: 1869.5
+        y: 82
+        z: -12.5
+        yaw: 67.2
+      - x: 1876.5
+        y: 82
+        z: -23.5
+        yaw: 45.0
+      - x: 1887.5
+        y: 82
+        z: -30.5
+        yaw: 22.8
+      - x: 1900.5
+        y: 82
+        z: -33.5
+        yaw: 0.0
+      - x: 1913.5
+        y: 82
+        z: -30.5
+        yaw: -22.8
+      - x: 1924.5
+        y: 82
+        z: -23.5
+        yaw: -45.0
+      - x: 1931.5
+        y: 82
+        z: -12.5
+        yaw: -67.2
+      wave2:
+      - x: 1922.5
+        y: 82
+        z: 0.5
+        yaw: -90.0
+      - x: 1916.5
+        y: 82
+        z: 16.5
         yaw: -135.0
       - x: 1900.5
         y: 82
-        z: 26.5
-        yaw: 180.0
-      - x: 1882.5
-        y: 82
-        z: 18.5
-        yaw: 135.0
-      - x: 1874.5
-        y: 82
-        z: 0.5
-        yaw: 90.0
-      - x: 1882.5
-        y: 82
-        z: -17.5
-        yaw: 45.0
-      - x: 1900.5
-        y: 82
-        z: -25.5
-        yaw: 0.0
-      - x: 1918.5
-        y: 82
-        z: -17.5
-        yaw: -45.0
-      wave2:
-      - x: 1916.5
-        y: 82
-        z: 0.5
-        yaw: -90.0
-      - x: 1900.5
-        y: 82
-        z: 16.5
+        z: 22.5
         yaw: 180.0
       - x: 1884.5
         y: 82
+        z: 16.5
+        yaw: 135.0
+      - x: 1878.5
+        y: 82
         z: 0.5
         yaw: 90.0
-      - x: 1900.5
+      - x: 1884.5
         y: 82
         z: -15.5
+        yaw: 45.0
+      - x: 1900.5
+        y: 82
+        z: -21.5
         yaw: 0.0
+      - x: 1916.5
+        y: 82
+        z: -15.5
+        yaw: -45.0
       final:
-      - x: 1892.5
+      - x: 1886.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 1908.5
+      - x: 1914.5
         y: 82
         z: 0.5
         yaw: 90.0
       audience:
       - x: 1900.5
         y: 93
-        z: -30.5
+        z: -46.5
         yaw: 0.0
       waiting:
       - x: 1900.5
-        y: 123
+        y: 127
         z: 0.5
         yaw: 0.0
   diamond-pot:
-    display-name: Diamond Pot - Frostglass Cathedral
+    display-name: Diamond Pot - Atlantis Palace
+    group: diamond-pot
+    kit: diamond-pot
     schematic: diamond-pot.schem
     paste:
       x: 2200
       y: 80
       z: 0
     bounds:
-      min-x: 2144
+      min-x: 2138
       min-y: 79
-      min-z: -56
-      max-x: 2256
-      max-y: 134
-      max-z: 56
-      combat-max-y: 116
-      playable-radius: 39
+      min-z: -62
+      max-x: 2262
+      max-y: 140
+      max-z: 62
+      combat-max-y: 118
+      playable-radius: 44
     spawns:
       wave1:
-      - x: 2224.5
+      - x: 2234.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 2217.5
+      - x: 2231.5
         y: 82
-        z: 17.5
+        z: 13.5
+        yaw: -112.8
+      - x: 2224.5
+        y: 82
+        z: 24.5
+        yaw: -135.0
+      - x: 2213.5
+        y: 82
+        z: 31.5
+        yaw: -157.2
+      - x: 2200.5
+        y: 82
+        z: 34.5
+        yaw: 180.0
+      - x: 2187.5
+        y: 82
+        z: 31.5
+        yaw: 157.2
+      - x: 2176.5
+        y: 82
+        z: 24.5
+        yaw: 135.0
+      - x: 2169.5
+        y: 82
+        z: 13.5
+        yaw: 112.8
+      - x: 2166.5
+        y: 82
+        z: 0.5
+        yaw: 90.0
+      - x: 2169.5
+        y: 82
+        z: -12.5
+        yaw: 67.2
+      - x: 2176.5
+        y: 82
+        z: -23.5
+        yaw: 45.0
+      - x: 2187.5
+        y: 82
+        z: -30.5
+        yaw: 22.8
+      - x: 2200.5
+        y: 82
+        z: -33.5
+        yaw: 0.0
+      - x: 2213.5
+        y: 82
+        z: -30.5
+        yaw: -22.8
+      - x: 2224.5
+        y: 82
+        z: -23.5
+        yaw: -45.0
+      - x: 2231.5
+        y: 82
+        z: -12.5
+        yaw: -67.2
+      wave2:
+      - x: 2222.5
+        y: 82
+        z: 0.5
+        yaw: -90.0
+      - x: 2216.5
+        y: 82
+        z: 16.5
         yaw: -135.0
       - x: 2200.5
         y: 82
-        z: 24.5
+        z: 22.5
         yaw: 180.0
-      - x: 2183.5
+      - x: 2184.5
         y: 82
-        z: 17.5
+        z: 16.5
         yaw: 135.0
-      - x: 2176.5
+      - x: 2178.5
         y: 82
         z: 0.5
         yaw: 90.0
-      - x: 2183.5
+      - x: 2184.5
         y: 82
-        z: -16.5
+        z: -15.5
         yaw: 45.0
       - x: 2200.5
         y: 82
-        z: -23.5
+        z: -21.5
         yaw: 0.0
-      - x: 2217.5
+      - x: 2216.5
         y: 82
-        z: -16.5
+        z: -15.5
         yaw: -45.0
-      wave2:
-      - x: 2215.5
-        y: 82
-        z: 0.5
-        yaw: -90.0
-      - x: 2200.5
-        y: 82
-        z: 15.5
-        yaw: 180.0
-      - x: 2185.5
-        y: 82
-        z: 0.5
-        yaw: 90.0
-      - x: 2200.5
-        y: 82
-        z: -14.5
-        yaw: 0.0
       final:
-      - x: 2192.5
+      - x: 2186.5
         y: 82
         z: 0.5
         yaw: -90.0
-      - x: 2208.5
+      - x: 2214.5
         y: 82
         z: 0.5
         yaw: 90.0
       audience:
       - x: 2200.5
-        y: 91
-        z: -27.5
+        y: 93
+        z: -46.5
         yaw: 0.0
       waiting:
       - x: 2200.5
-        y: 123
+        y: 127
         z: 0.5
         yaw: 0.0
   crystal-ffa:
-    display-name: Crystal Terrain - Deep Bedrock Pit
+    display-name: Crystal Terrain - Emerald Bedrock Pit
+    group: crystal-ffa
+    kit: crystal
     schematic: crystal-ffa.schem
     paste:
       x: 2500
-      y: 70
+      y: 66
       z: 0
     bounds:
-      min-x: 2442
-      min-y: 69
-      min-z: -58
-      max-x: 2558
-      max-y: 134
-      max-z: 58
-      combat-max-y: 116
-      playable-radius: 42
+      min-x: 2438
+      min-y: 65
+      min-z: -62
+      max-x: 2562
+      max-y: 136
+      max-z: 62
+      combat-max-y: 114
+      playable-radius: 44
     spawns:
       wave1:
-      - x: 2525.5
-        y: 86
+      - x: 2534.5
+        y: 82
         z: 0.5
         yaw: -90.0
-      - x: 2518.5
-        y: 86
-        z: 18.5
+      - x: 2531.5
+        y: 82
+        z: 13.5
+        yaw: -112.8
+      - x: 2524.5
+        y: 82
+        z: 24.5
+        yaw: -135.0
+      - x: 2513.5
+        y: 82
+        z: 31.5
+        yaw: -157.2
+      - x: 2500.5
+        y: 82
+        z: 34.5
+        yaw: 180.0
+      - x: 2487.5
+        y: 82
+        z: 31.5
+        yaw: 157.2
+      - x: 2476.5
+        y: 82
+        z: 24.5
+        yaw: 135.0
+      - x: 2469.5
+        y: 82
+        z: 13.5
+        yaw: 112.8
+      - x: 2466.5
+        y: 82
+        z: 0.5
+        yaw: 90.0
+      - x: 2469.5
+        y: 82
+        z: -12.5
+        yaw: 67.2
+      - x: 2476.5
+        y: 82
+        z: -23.5
+        yaw: 45.0
+      - x: 2487.5
+        y: 82
+        z: -30.5
+        yaw: 22.8
+      - x: 2500.5
+        y: 82
+        z: -33.5
+        yaw: 0.0
+      - x: 2513.5
+        y: 82
+        z: -30.5
+        yaw: -22.8
+      - x: 2524.5
+        y: 82
+        z: -23.5
+        yaw: -45.0
+      - x: 2531.5
+        y: 82
+        z: -12.5
+        yaw: -67.2
+      wave2:
+      - x: 2522.5
+        y: 82
+        z: 0.5
+        yaw: -90.0
+      - x: 2516.5
+        y: 82
+        z: 16.5
         yaw: -135.0
       - x: 2500.5
-        y: 86
-        z: 25.5
-        yaw: 180.0
-      - x: 2482.5
-        y: 86
-        z: 18.5
-        yaw: 135.0
-      - x: 2475.5
-        y: 86
-        z: 0.5
-        yaw: 90.0
-      - x: 2482.5
-        y: 86
-        z: -17.5
-        yaw: 45.0
-      - x: 2500.5
-        y: 86
-        z: -24.5
-        yaw: 0.0
-      - x: 2518.5
-        y: 86
-        z: -17.5
-        yaw: -45.0
-      wave2:
-      - x: 2516.5
-        y: 86
-        z: 0.5
-        yaw: -90.0
-      - x: 2500.5
-        y: 86
-        z: 16.5
+        y: 82
+        z: 22.5
         yaw: 180.0
       - x: 2484.5
-        y: 86
+        y: 82
+        z: 16.5
+        yaw: 135.0
+      - x: 2478.5
+        y: 82
         z: 0.5
         yaw: 90.0
-      - x: 2500.5
-        y: 86
+      - x: 2484.5
+        y: 82
         z: -15.5
+        yaw: 45.0
+      - x: 2500.5
+        y: 82
+        z: -21.5
         yaw: 0.0
+      - x: 2516.5
+        y: 82
+        z: -15.5
+        yaw: -45.0
       final:
-      - x: 2491.5
-        y: 86
+      - x: 2486.5
+        y: 82
         z: 0.5
         yaw: -90.0
-      - x: 2509.5
-        y: 86
+      - x: 2514.5
+        y: 82
         z: 0.5
         yaw: 90.0
       audience:
       - x: 2500.5
-        y: 99
-        z: -31.5
+        y: 95
+        z: -46.5
         yaw: 0.0
       waiting:
       - x: 2500.5
         y: 123
         z: 0.5
         yaw: 0.0
+  nethpot-inferno:
+    display-name: NethPot - Crimson Basalt Fortress
+    group: nethpot
+    kit: nethpot
+    schematic: nethpot-inferno.schem
+    paste:
+      x: 0
+      y: 80
+      z: 300
+    bounds:
+      min-x: -62
+      min-y: 79
+      min-z: 238
+      max-x: 62
+      max-y: 140
+      max-z: 362
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 34.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 31.5
+        y: 82
+        z: 313.5
+        yaw: -112.8
+      - x: 24.5
+        y: 82
+        z: 324.5
+        yaw: -135.0
+      - x: 13.5
+        y: 82
+        z: 331.5
+        yaw: -157.2
+      - x: 0.5
+        y: 82
+        z: 334.5
+        yaw: 180.0
+      - x: -12.5
+        y: 82
+        z: 331.5
+        yaw: 157.2
+      - x: -23.5
+        y: 82
+        z: 324.5
+        yaw: 135.0
+      - x: -30.5
+        y: 82
+        z: 313.5
+        yaw: 112.8
+      - x: -33.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: -30.5
+        y: 82
+        z: 287.5
+        yaw: 67.2
+      - x: -23.5
+        y: 82
+        z: 276.5
+        yaw: 45.0
+      - x: -12.5
+        y: 82
+        z: 269.5
+        yaw: 22.8
+      - x: 0.5
+        y: 82
+        z: 266.5
+        yaw: 0.0
+      - x: 13.5
+        y: 82
+        z: 269.5
+        yaw: -22.8
+      - x: 24.5
+        y: 82
+        z: 276.5
+        yaw: -45.0
+      - x: 31.5
+        y: 82
+        z: 287.5
+        yaw: -67.2
+      wave2:
+      - x: 22.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 16.5
+        y: 82
+        z: 316.5
+        yaw: -135.0
+      - x: 0.5
+        y: 82
+        z: 322.5
+        yaw: 180.0
+      - x: -15.5
+        y: 82
+        z: 316.5
+        yaw: 135.0
+      - x: -21.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: -15.5
+        y: 82
+        z: 284.5
+        yaw: 45.0
+      - x: 0.5
+        y: 82
+        z: 278.5
+        yaw: 0.0
+      - x: 16.5
+        y: 82
+        z: 284.5
+        yaw: -45.0
+      final:
+      - x: -13.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 14.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      audience:
+      - x: 0.5
+        y: 93
+        z: 253.5
+        yaw: 0.0
+      waiting:
+      - x: 0.5
+        y: 127
+        z: 300.5
+        yaw: 0.0
+  axe-shield-viking:
+    display-name: Axe & Shield - Valhalla Mead Hall
+    group: axe-shield
+    kit: axe-shield
+    schematic: axe-shield-viking.schem
+    paste:
+      x: 300
+      y: 80
+      z: 300
+    bounds:
+      min-x: 238
+      min-y: 79
+      min-z: 238
+      max-x: 362
+      max-y: 140
+      max-z: 362
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 334.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 331.5
+        y: 82
+        z: 313.5
+        yaw: -112.8
+      - x: 324.5
+        y: 82
+        z: 324.5
+        yaw: -135.0
+      - x: 313.5
+        y: 82
+        z: 331.5
+        yaw: -157.2
+      - x: 300.5
+        y: 82
+        z: 334.5
+        yaw: 180.0
+      - x: 287.5
+        y: 82
+        z: 331.5
+        yaw: 157.2
+      - x: 276.5
+        y: 82
+        z: 324.5
+        yaw: 135.0
+      - x: 269.5
+        y: 82
+        z: 313.5
+        yaw: 112.8
+      - x: 266.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 269.5
+        y: 82
+        z: 287.5
+        yaw: 67.2
+      - x: 276.5
+        y: 82
+        z: 276.5
+        yaw: 45.0
+      - x: 287.5
+        y: 82
+        z: 269.5
+        yaw: 22.8
+      - x: 300.5
+        y: 82
+        z: 266.5
+        yaw: 0.0
+      - x: 313.5
+        y: 82
+        z: 269.5
+        yaw: -22.8
+      - x: 324.5
+        y: 82
+        z: 276.5
+        yaw: -45.0
+      - x: 331.5
+        y: 82
+        z: 287.5
+        yaw: -67.2
+      wave2:
+      - x: 322.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 316.5
+        y: 82
+        z: 316.5
+        yaw: -135.0
+      - x: 300.5
+        y: 82
+        z: 322.5
+        yaw: 180.0
+      - x: 284.5
+        y: 82
+        z: 316.5
+        yaw: 135.0
+      - x: 278.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 284.5
+        y: 82
+        z: 284.5
+        yaw: 45.0
+      - x: 300.5
+        y: 82
+        z: 278.5
+        yaw: 0.0
+      - x: 316.5
+        y: 82
+        z: 284.5
+        yaw: -45.0
+      final:
+      - x: 286.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 314.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      audience:
+      - x: 300.5
+        y: 93
+        z: 253.5
+        yaw: 0.0
+      waiting:
+      - x: 300.5
+        y: 127
+        z: 300.5
+        yaw: 0.0
+  build-uhc-oasis:
+    display-name: Build UHC - Sunburst Oasis
+    group: build-uhc
+    kit: build-uhc
+    schematic: build-uhc-oasis.schem
+    paste:
+      x: 600
+      y: 80
+      z: 300
+    bounds:
+      min-x: 538
+      min-y: 79
+      min-z: 238
+      max-x: 662
+      max-y: 140
+      max-z: 362
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 634.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 631.5
+        y: 82
+        z: 313.5
+        yaw: -112.8
+      - x: 624.5
+        y: 82
+        z: 324.5
+        yaw: -135.0
+      - x: 613.5
+        y: 82
+        z: 331.5
+        yaw: -157.2
+      - x: 600.5
+        y: 82
+        z: 334.5
+        yaw: 180.0
+      - x: 587.5
+        y: 82
+        z: 331.5
+        yaw: 157.2
+      - x: 576.5
+        y: 82
+        z: 324.5
+        yaw: 135.0
+      - x: 569.5
+        y: 82
+        z: 313.5
+        yaw: 112.8
+      - x: 566.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 569.5
+        y: 82
+        z: 287.5
+        yaw: 67.2
+      - x: 576.5
+        y: 82
+        z: 276.5
+        yaw: 45.0
+      - x: 587.5
+        y: 82
+        z: 269.5
+        yaw: 22.8
+      - x: 600.5
+        y: 82
+        z: 266.5
+        yaw: 0.0
+      - x: 613.5
+        y: 82
+        z: 269.5
+        yaw: -22.8
+      - x: 624.5
+        y: 82
+        z: 276.5
+        yaw: -45.0
+      - x: 631.5
+        y: 82
+        z: 287.5
+        yaw: -67.2
+      wave2:
+      - x: 622.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 616.5
+        y: 82
+        z: 316.5
+        yaw: -135.0
+      - x: 600.5
+        y: 82
+        z: 322.5
+        yaw: 180.0
+      - x: 584.5
+        y: 82
+        z: 316.5
+        yaw: 135.0
+      - x: 578.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 584.5
+        y: 82
+        z: 284.5
+        yaw: 45.0
+      - x: 600.5
+        y: 82
+        z: 278.5
+        yaw: 0.0
+      - x: 616.5
+        y: 82
+        z: 284.5
+        yaw: -45.0
+      final:
+      - x: 586.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 614.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      audience:
+      - x: 600.5
+        y: 93
+        z: 253.5
+        yaw: 0.0
+      waiting:
+      - x: 600.5
+        y: 127
+        z: 300.5
+        yaw: 0.0
+  sword-sakura:
+    display-name: Sword - Imperial Sakura Dojo
+    group: sword
+    kit: sword
+    schematic: sword-sakura.schem
+    paste:
+      x: 900
+      y: 80
+      z: 300
+    bounds:
+      min-x: 838
+      min-y: 79
+      min-z: 238
+      max-x: 962
+      max-y: 140
+      max-z: 362
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 934.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 931.5
+        y: 82
+        z: 313.5
+        yaw: -112.8
+      - x: 924.5
+        y: 82
+        z: 324.5
+        yaw: -135.0
+      - x: 913.5
+        y: 82
+        z: 331.5
+        yaw: -157.2
+      - x: 900.5
+        y: 82
+        z: 334.5
+        yaw: 180.0
+      - x: 887.5
+        y: 82
+        z: 331.5
+        yaw: 157.2
+      - x: 876.5
+        y: 82
+        z: 324.5
+        yaw: 135.0
+      - x: 869.5
+        y: 82
+        z: 313.5
+        yaw: 112.8
+      - x: 866.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 869.5
+        y: 82
+        z: 287.5
+        yaw: 67.2
+      - x: 876.5
+        y: 82
+        z: 276.5
+        yaw: 45.0
+      - x: 887.5
+        y: 82
+        z: 269.5
+        yaw: 22.8
+      - x: 900.5
+        y: 82
+        z: 266.5
+        yaw: 0.0
+      - x: 913.5
+        y: 82
+        z: 269.5
+        yaw: -22.8
+      - x: 924.5
+        y: 82
+        z: 276.5
+        yaw: -45.0
+      - x: 931.5
+        y: 82
+        z: 287.5
+        yaw: -67.2
+      wave2:
+      - x: 922.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 916.5
+        y: 82
+        z: 316.5
+        yaw: -135.0
+      - x: 900.5
+        y: 82
+        z: 322.5
+        yaw: 180.0
+      - x: 884.5
+        y: 82
+        z: 316.5
+        yaw: 135.0
+      - x: 878.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 884.5
+        y: 82
+        z: 284.5
+        yaw: 45.0
+      - x: 900.5
+        y: 82
+        z: 278.5
+        yaw: 0.0
+      - x: 916.5
+        y: 82
+        z: 284.5
+        yaw: -45.0
+      final:
+      - x: 886.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 914.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      audience:
+      - x: 900.5
+        y: 93
+        z: 253.5
+        yaw: 0.0
+      waiting:
+      - x: 900.5
+        y: 127
+        z: 300.5
+        yaw: 0.0
+  uhc-savanna:
+    display-name: UHC - Golden Savanna Canyon
+    group: uhc
+    kit: uhc
+    schematic: uhc-savanna.schem
+    paste:
+      x: 1200
+      y: 80
+      z: 300
+    bounds:
+      min-x: 1138
+      min-y: 79
+      min-z: 238
+      max-x: 1262
+      max-y: 140
+      max-z: 362
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 1234.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 1231.5
+        y: 82
+        z: 313.5
+        yaw: -112.8
+      - x: 1224.5
+        y: 82
+        z: 324.5
+        yaw: -135.0
+      - x: 1213.5
+        y: 82
+        z: 331.5
+        yaw: -157.2
+      - x: 1200.5
+        y: 82
+        z: 334.5
+        yaw: 180.0
+      - x: 1187.5
+        y: 82
+        z: 331.5
+        yaw: 157.2
+      - x: 1176.5
+        y: 82
+        z: 324.5
+        yaw: 135.0
+      - x: 1169.5
+        y: 82
+        z: 313.5
+        yaw: 112.8
+      - x: 1166.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 1169.5
+        y: 82
+        z: 287.5
+        yaw: 67.2
+      - x: 1176.5
+        y: 82
+        z: 276.5
+        yaw: 45.0
+      - x: 1187.5
+        y: 82
+        z: 269.5
+        yaw: 22.8
+      - x: 1200.5
+        y: 82
+        z: 266.5
+        yaw: 0.0
+      - x: 1213.5
+        y: 82
+        z: 269.5
+        yaw: -22.8
+      - x: 1224.5
+        y: 82
+        z: 276.5
+        yaw: -45.0
+      - x: 1231.5
+        y: 82
+        z: 287.5
+        yaw: -67.2
+      wave2:
+      - x: 1222.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 1216.5
+        y: 82
+        z: 316.5
+        yaw: -135.0
+      - x: 1200.5
+        y: 82
+        z: 322.5
+        yaw: 180.0
+      - x: 1184.5
+        y: 82
+        z: 316.5
+        yaw: 135.0
+      - x: 1178.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 1184.5
+        y: 82
+        z: 284.5
+        yaw: 45.0
+      - x: 1200.5
+        y: 82
+        z: 278.5
+        yaw: 0.0
+      - x: 1216.5
+        y: 82
+        z: 284.5
+        yaw: -45.0
+      final:
+      - x: 1186.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 1214.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      audience:
+      - x: 1200.5
+        y: 93
+        z: 253.5
+        yaw: 0.0
+      waiting:
+      - x: 1200.5
+        y: 127
+        z: 300.5
+        yaw: 0.0
+  crystal-void:
+    display-name: Crystal - Obsidian Monolith Ring
+    group: crystal
+    kit: crystal
+    schematic: crystal-void.schem
+    paste:
+      x: 1600
+      y: 80
+      z: 300
+    bounds:
+      min-x: 1538
+      min-y: 79
+      min-z: 238
+      max-x: 1662
+      max-y: 140
+      max-z: 362
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 1634.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 1631.5
+        y: 82
+        z: 313.5
+        yaw: -112.8
+      - x: 1624.5
+        y: 82
+        z: 324.5
+        yaw: -135.0
+      - x: 1613.5
+        y: 82
+        z: 331.5
+        yaw: -157.2
+      - x: 1600.5
+        y: 82
+        z: 334.5
+        yaw: 180.0
+      - x: 1587.5
+        y: 82
+        z: 331.5
+        yaw: 157.2
+      - x: 1576.5
+        y: 82
+        z: 324.5
+        yaw: 135.0
+      - x: 1569.5
+        y: 82
+        z: 313.5
+        yaw: 112.8
+      - x: 1566.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 1569.5
+        y: 82
+        z: 287.5
+        yaw: 67.2
+      - x: 1576.5
+        y: 82
+        z: 276.5
+        yaw: 45.0
+      - x: 1587.5
+        y: 82
+        z: 269.5
+        yaw: 22.8
+      - x: 1600.5
+        y: 82
+        z: 266.5
+        yaw: 0.0
+      - x: 1613.5
+        y: 82
+        z: 269.5
+        yaw: -22.8
+      - x: 1624.5
+        y: 82
+        z: 276.5
+        yaw: -45.0
+      - x: 1631.5
+        y: 82
+        z: 287.5
+        yaw: -67.2
+      wave2:
+      - x: 1622.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 1616.5
+        y: 82
+        z: 316.5
+        yaw: -135.0
+      - x: 1600.5
+        y: 82
+        z: 322.5
+        yaw: 180.0
+      - x: 1584.5
+        y: 82
+        z: 316.5
+        yaw: 135.0
+      - x: 1578.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 1584.5
+        y: 82
+        z: 284.5
+        yaw: 45.0
+      - x: 1600.5
+        y: 82
+        z: 278.5
+        yaw: 0.0
+      - x: 1616.5
+        y: 82
+        z: 284.5
+        yaw: -45.0
+      final:
+      - x: 1586.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 1614.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      audience:
+      - x: 1600.5
+        y: 93
+        z: 253.5
+        yaw: 0.0
+      waiting:
+      - x: 1600.5
+        y: 127
+        z: 300.5
+        yaw: 0.0
+  smp-harbor:
+    display-name: SMP - Grand Harbor Courtyard
+    group: smp
+    kit: smp
+    schematic: smp-harbor.schem
+    paste:
+      x: 1900
+      y: 80
+      z: 300
+    bounds:
+      min-x: 1838
+      min-y: 79
+      min-z: 238
+      max-x: 1962
+      max-y: 140
+      max-z: 362
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 1934.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 1931.5
+        y: 82
+        z: 313.5
+        yaw: -112.8
+      - x: 1924.5
+        y: 82
+        z: 324.5
+        yaw: -135.0
+      - x: 1913.5
+        y: 82
+        z: 331.5
+        yaw: -157.2
+      - x: 1900.5
+        y: 82
+        z: 334.5
+        yaw: 180.0
+      - x: 1887.5
+        y: 82
+        z: 331.5
+        yaw: 157.2
+      - x: 1876.5
+        y: 82
+        z: 324.5
+        yaw: 135.0
+      - x: 1869.5
+        y: 82
+        z: 313.5
+        yaw: 112.8
+      - x: 1866.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 1869.5
+        y: 82
+        z: 287.5
+        yaw: 67.2
+      - x: 1876.5
+        y: 82
+        z: 276.5
+        yaw: 45.0
+      - x: 1887.5
+        y: 82
+        z: 269.5
+        yaw: 22.8
+      - x: 1900.5
+        y: 82
+        z: 266.5
+        yaw: 0.0
+      - x: 1913.5
+        y: 82
+        z: 269.5
+        yaw: -22.8
+      - x: 1924.5
+        y: 82
+        z: 276.5
+        yaw: -45.0
+      - x: 1931.5
+        y: 82
+        z: 287.5
+        yaw: -67.2
+      wave2:
+      - x: 1922.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 1916.5
+        y: 82
+        z: 316.5
+        yaw: -135.0
+      - x: 1900.5
+        y: 82
+        z: 322.5
+        yaw: 180.0
+      - x: 1884.5
+        y: 82
+        z: 316.5
+        yaw: 135.0
+      - x: 1878.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 1884.5
+        y: 82
+        z: 284.5
+        yaw: 45.0
+      - x: 1900.5
+        y: 82
+        z: 278.5
+        yaw: 0.0
+      - x: 1916.5
+        y: 82
+        z: 284.5
+        yaw: -45.0
+      final:
+      - x: 1886.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 1914.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      audience:
+      - x: 1900.5
+        y: 93
+        z: 253.5
+        yaw: 0.0
+      waiting:
+      - x: 1900.5
+        y: 127
+        z: 300.5
+        yaw: 0.0
+  diamond-pot-glacier:
+    display-name: Diamond Pot - Crystal Glacier Hall
+    group: diamond-pot
+    kit: diamond-pot
+    schematic: diamond-pot-glacier.schem
+    paste:
+      x: 2200
+      y: 80
+      z: 300
+    bounds:
+      min-x: 2138
+      min-y: 79
+      min-z: 238
+      max-x: 2262
+      max-y: 140
+      max-z: 362
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 2234.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 2231.5
+        y: 82
+        z: 313.5
+        yaw: -112.8
+      - x: 2224.5
+        y: 82
+        z: 324.5
+        yaw: -135.0
+      - x: 2213.5
+        y: 82
+        z: 331.5
+        yaw: -157.2
+      - x: 2200.5
+        y: 82
+        z: 334.5
+        yaw: 180.0
+      - x: 2187.5
+        y: 82
+        z: 331.5
+        yaw: 157.2
+      - x: 2176.5
+        y: 82
+        z: 324.5
+        yaw: 135.0
+      - x: 2169.5
+        y: 82
+        z: 313.5
+        yaw: 112.8
+      - x: 2166.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 2169.5
+        y: 82
+        z: 287.5
+        yaw: 67.2
+      - x: 2176.5
+        y: 82
+        z: 276.5
+        yaw: 45.0
+      - x: 2187.5
+        y: 82
+        z: 269.5
+        yaw: 22.8
+      - x: 2200.5
+        y: 82
+        z: 266.5
+        yaw: 0.0
+      - x: 2213.5
+        y: 82
+        z: 269.5
+        yaw: -22.8
+      - x: 2224.5
+        y: 82
+        z: 276.5
+        yaw: -45.0
+      - x: 2231.5
+        y: 82
+        z: 287.5
+        yaw: -67.2
+      wave2:
+      - x: 2222.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 2216.5
+        y: 82
+        z: 316.5
+        yaw: -135.0
+      - x: 2200.5
+        y: 82
+        z: 322.5
+        yaw: 180.0
+      - x: 2184.5
+        y: 82
+        z: 316.5
+        yaw: 135.0
+      - x: 2178.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 2184.5
+        y: 82
+        z: 284.5
+        yaw: 45.0
+      - x: 2200.5
+        y: 82
+        z: 278.5
+        yaw: 0.0
+      - x: 2216.5
+        y: 82
+        z: 284.5
+        yaw: -45.0
+      final:
+      - x: 2186.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 2214.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      audience:
+      - x: 2200.5
+        y: 93
+        z: 253.5
+        yaw: 0.0
+      waiting:
+      - x: 2200.5
+        y: 127
+        z: 300.5
+        yaw: 0.0
+  crystal-ffa-mesa:
+    display-name: Crystal Terrain - Red Mesa Bedrock Pit
+    group: crystal-ffa
+    kit: crystal
+    schematic: crystal-ffa-mesa.schem
+    paste:
+      x: 2500
+      y: 66
+      z: 300
+    bounds:
+      min-x: 2438
+      min-y: 65
+      min-z: 238
+      max-x: 2562
+      max-y: 136
+      max-z: 362
+      combat-max-y: 114
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 2534.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 2531.5
+        y: 82
+        z: 313.5
+        yaw: -112.8
+      - x: 2524.5
+        y: 82
+        z: 324.5
+        yaw: -135.0
+      - x: 2513.5
+        y: 82
+        z: 331.5
+        yaw: -157.2
+      - x: 2500.5
+        y: 82
+        z: 334.5
+        yaw: 180.0
+      - x: 2487.5
+        y: 82
+        z: 331.5
+        yaw: 157.2
+      - x: 2476.5
+        y: 82
+        z: 324.5
+        yaw: 135.0
+      - x: 2469.5
+        y: 82
+        z: 313.5
+        yaw: 112.8
+      - x: 2466.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 2469.5
+        y: 82
+        z: 287.5
+        yaw: 67.2
+      - x: 2476.5
+        y: 82
+        z: 276.5
+        yaw: 45.0
+      - x: 2487.5
+        y: 82
+        z: 269.5
+        yaw: 22.8
+      - x: 2500.5
+        y: 82
+        z: 266.5
+        yaw: 0.0
+      - x: 2513.5
+        y: 82
+        z: 269.5
+        yaw: -22.8
+      - x: 2524.5
+        y: 82
+        z: 276.5
+        yaw: -45.0
+      - x: 2531.5
+        y: 82
+        z: 287.5
+        yaw: -67.2
+      wave2:
+      - x: 2522.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 2516.5
+        y: 82
+        z: 316.5
+        yaw: -135.0
+      - x: 2500.5
+        y: 82
+        z: 322.5
+        yaw: 180.0
+      - x: 2484.5
+        y: 82
+        z: 316.5
+        yaw: 135.0
+      - x: 2478.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      - x: 2484.5
+        y: 82
+        z: 284.5
+        yaw: 45.0
+      - x: 2500.5
+        y: 82
+        z: 278.5
+        yaw: 0.0
+      - x: 2516.5
+        y: 82
+        z: 284.5
+        yaw: -45.0
+      final:
+      - x: 2486.5
+        y: 82
+        z: 300.5
+        yaw: -90.0
+      - x: 2514.5
+        y: 82
+        z: 300.5
+        yaw: 90.0
+      audience:
+      - x: 2500.5
+        y: 95
+        z: 253.5
+        yaw: 0.0
+      waiting:
+      - x: 2500.5
+        y: 123
+        z: 300.5
+        yaw: 0.0
+  nethpot-sanctum:
+    display-name: NethPot - Soulflame Sanctum
+    group: nethpot
+    kit: nethpot
+    schematic: nethpot-sanctum.schem
+    paste:
+      x: 0
+      y: 80
+      z: 600
+    bounds:
+      min-x: -62
+      min-y: 79
+      min-z: 538
+      max-x: 62
+      max-y: 140
+      max-z: 662
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 34.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 31.5
+        y: 82
+        z: 613.5
+        yaw: -112.8
+      - x: 24.5
+        y: 82
+        z: 624.5
+        yaw: -135.0
+      - x: 13.5
+        y: 82
+        z: 631.5
+        yaw: -157.2
+      - x: 0.5
+        y: 82
+        z: 634.5
+        yaw: 180.0
+      - x: -12.5
+        y: 82
+        z: 631.5
+        yaw: 157.2
+      - x: -23.5
+        y: 82
+        z: 624.5
+        yaw: 135.0
+      - x: -30.5
+        y: 82
+        z: 613.5
+        yaw: 112.8
+      - x: -33.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: -30.5
+        y: 82
+        z: 587.5
+        yaw: 67.2
+      - x: -23.5
+        y: 82
+        z: 576.5
+        yaw: 45.0
+      - x: -12.5
+        y: 82
+        z: 569.5
+        yaw: 22.8
+      - x: 0.5
+        y: 82
+        z: 566.5
+        yaw: 0.0
+      - x: 13.5
+        y: 82
+        z: 569.5
+        yaw: -22.8
+      - x: 24.5
+        y: 82
+        z: 576.5
+        yaw: -45.0
+      - x: 31.5
+        y: 82
+        z: 587.5
+        yaw: -67.2
+      wave2:
+      - x: 22.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 16.5
+        y: 82
+        z: 616.5
+        yaw: -135.0
+      - x: 0.5
+        y: 82
+        z: 622.5
+        yaw: 180.0
+      - x: -15.5
+        y: 82
+        z: 616.5
+        yaw: 135.0
+      - x: -21.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: -15.5
+        y: 82
+        z: 584.5
+        yaw: 45.0
+      - x: 0.5
+        y: 82
+        z: 578.5
+        yaw: 0.0
+      - x: 16.5
+        y: 82
+        z: 584.5
+        yaw: -45.0
+      final:
+      - x: -13.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 14.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      audience:
+      - x: 0.5
+        y: 93
+        z: 553.5
+        yaw: 0.0
+      waiting:
+      - x: 0.5
+        y: 127
+        z: 600.5
+        yaw: 0.0
+  axe-shield-citadel:
+    display-name: Axe & Shield - Frosthold Citadel
+    group: axe-shield
+    kit: axe-shield
+    schematic: axe-shield-citadel.schem
+    paste:
+      x: 300
+      y: 80
+      z: 600
+    bounds:
+      min-x: 238
+      min-y: 79
+      min-z: 538
+      max-x: 362
+      max-y: 140
+      max-z: 662
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 334.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 331.5
+        y: 82
+        z: 613.5
+        yaw: -112.8
+      - x: 324.5
+        y: 82
+        z: 624.5
+        yaw: -135.0
+      - x: 313.5
+        y: 82
+        z: 631.5
+        yaw: -157.2
+      - x: 300.5
+        y: 82
+        z: 634.5
+        yaw: 180.0
+      - x: 287.5
+        y: 82
+        z: 631.5
+        yaw: 157.2
+      - x: 276.5
+        y: 82
+        z: 624.5
+        yaw: 135.0
+      - x: 269.5
+        y: 82
+        z: 613.5
+        yaw: 112.8
+      - x: 266.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 269.5
+        y: 82
+        z: 587.5
+        yaw: 67.2
+      - x: 276.5
+        y: 82
+        z: 576.5
+        yaw: 45.0
+      - x: 287.5
+        y: 82
+        z: 569.5
+        yaw: 22.8
+      - x: 300.5
+        y: 82
+        z: 566.5
+        yaw: 0.0
+      - x: 313.5
+        y: 82
+        z: 569.5
+        yaw: -22.8
+      - x: 324.5
+        y: 82
+        z: 576.5
+        yaw: -45.0
+      - x: 331.5
+        y: 82
+        z: 587.5
+        yaw: -67.2
+      wave2:
+      - x: 322.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 316.5
+        y: 82
+        z: 616.5
+        yaw: -135.0
+      - x: 300.5
+        y: 82
+        z: 622.5
+        yaw: 180.0
+      - x: 284.5
+        y: 82
+        z: 616.5
+        yaw: 135.0
+      - x: 278.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 284.5
+        y: 82
+        z: 584.5
+        yaw: 45.0
+      - x: 300.5
+        y: 82
+        z: 578.5
+        yaw: 0.0
+      - x: 316.5
+        y: 82
+        z: 584.5
+        yaw: -45.0
+      final:
+      - x: 286.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 314.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      audience:
+      - x: 300.5
+        y: 93
+        z: 553.5
+        yaw: 0.0
+      waiting:
+      - x: 300.5
+        y: 127
+        z: 600.5
+        yaw: 0.0
+  build-uhc-taiga:
+    display-name: Build UHC - Nordic Pine Basin
+    group: build-uhc
+    kit: build-uhc
+    schematic: build-uhc-taiga.schem
+    paste:
+      x: 600
+      y: 80
+      z: 600
+    bounds:
+      min-x: 538
+      min-y: 79
+      min-z: 538
+      max-x: 662
+      max-y: 140
+      max-z: 662
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 634.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 631.5
+        y: 82
+        z: 613.5
+        yaw: -112.8
+      - x: 624.5
+        y: 82
+        z: 624.5
+        yaw: -135.0
+      - x: 613.5
+        y: 82
+        z: 631.5
+        yaw: -157.2
+      - x: 600.5
+        y: 82
+        z: 634.5
+        yaw: 180.0
+      - x: 587.5
+        y: 82
+        z: 631.5
+        yaw: 157.2
+      - x: 576.5
+        y: 82
+        z: 624.5
+        yaw: 135.0
+      - x: 569.5
+        y: 82
+        z: 613.5
+        yaw: 112.8
+      - x: 566.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 569.5
+        y: 82
+        z: 587.5
+        yaw: 67.2
+      - x: 576.5
+        y: 82
+        z: 576.5
+        yaw: 45.0
+      - x: 587.5
+        y: 82
+        z: 569.5
+        yaw: 22.8
+      - x: 600.5
+        y: 82
+        z: 566.5
+        yaw: 0.0
+      - x: 613.5
+        y: 82
+        z: 569.5
+        yaw: -22.8
+      - x: 624.5
+        y: 82
+        z: 576.5
+        yaw: -45.0
+      - x: 631.5
+        y: 82
+        z: 587.5
+        yaw: -67.2
+      wave2:
+      - x: 622.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 616.5
+        y: 82
+        z: 616.5
+        yaw: -135.0
+      - x: 600.5
+        y: 82
+        z: 622.5
+        yaw: 180.0
+      - x: 584.5
+        y: 82
+        z: 616.5
+        yaw: 135.0
+      - x: 578.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 584.5
+        y: 82
+        z: 584.5
+        yaw: 45.0
+      - x: 600.5
+        y: 82
+        z: 578.5
+        yaw: 0.0
+      - x: 616.5
+        y: 82
+        z: 584.5
+        yaw: -45.0
+      final:
+      - x: 586.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 614.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      audience:
+      - x: 600.5
+        y: 93
+        z: 553.5
+        yaw: 0.0
+      waiting:
+      - x: 600.5
+        y: 127
+        z: 600.5
+        yaw: 0.0
+  sword-olympus:
+    display-name: Sword - Olympus Marble Temple
+    group: sword
+    kit: sword
+    schematic: sword-olympus.schem
+    paste:
+      x: 900
+      y: 80
+      z: 600
+    bounds:
+      min-x: 838
+      min-y: 79
+      min-z: 538
+      max-x: 962
+      max-y: 140
+      max-z: 662
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 934.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 931.5
+        y: 82
+        z: 613.5
+        yaw: -112.8
+      - x: 924.5
+        y: 82
+        z: 624.5
+        yaw: -135.0
+      - x: 913.5
+        y: 82
+        z: 631.5
+        yaw: -157.2
+      - x: 900.5
+        y: 82
+        z: 634.5
+        yaw: 180.0
+      - x: 887.5
+        y: 82
+        z: 631.5
+        yaw: 157.2
+      - x: 876.5
+        y: 82
+        z: 624.5
+        yaw: 135.0
+      - x: 869.5
+        y: 82
+        z: 613.5
+        yaw: 112.8
+      - x: 866.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 869.5
+        y: 82
+        z: 587.5
+        yaw: 67.2
+      - x: 876.5
+        y: 82
+        z: 576.5
+        yaw: 45.0
+      - x: 887.5
+        y: 82
+        z: 569.5
+        yaw: 22.8
+      - x: 900.5
+        y: 82
+        z: 566.5
+        yaw: 0.0
+      - x: 913.5
+        y: 82
+        z: 569.5
+        yaw: -22.8
+      - x: 924.5
+        y: 82
+        z: 576.5
+        yaw: -45.0
+      - x: 931.5
+        y: 82
+        z: 587.5
+        yaw: -67.2
+      wave2:
+      - x: 922.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 916.5
+        y: 82
+        z: 616.5
+        yaw: -135.0
+      - x: 900.5
+        y: 82
+        z: 622.5
+        yaw: 180.0
+      - x: 884.5
+        y: 82
+        z: 616.5
+        yaw: 135.0
+      - x: 878.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 884.5
+        y: 82
+        z: 584.5
+        yaw: 45.0
+      - x: 900.5
+        y: 82
+        z: 578.5
+        yaw: 0.0
+      - x: 916.5
+        y: 82
+        z: 584.5
+        yaw: -45.0
+      final:
+      - x: 886.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 914.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      audience:
+      - x: 900.5
+        y: 93
+        z: 553.5
+        yaw: 0.0
+      waiting:
+      - x: 900.5
+        y: 127
+        z: 600.5
+        yaw: 0.0
+  uhc-ruins:
+    display-name: UHC - Jungle Temple Ruins
+    group: uhc
+    kit: uhc
+    schematic: uhc-ruins.schem
+    paste:
+      x: 1200
+      y: 80
+      z: 600
+    bounds:
+      min-x: 1138
+      min-y: 79
+      min-z: 538
+      max-x: 1262
+      max-y: 140
+      max-z: 662
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 1234.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 1231.5
+        y: 82
+        z: 613.5
+        yaw: -112.8
+      - x: 1224.5
+        y: 82
+        z: 624.5
+        yaw: -135.0
+      - x: 1213.5
+        y: 82
+        z: 631.5
+        yaw: -157.2
+      - x: 1200.5
+        y: 82
+        z: 634.5
+        yaw: 180.0
+      - x: 1187.5
+        y: 82
+        z: 631.5
+        yaw: 157.2
+      - x: 1176.5
+        y: 82
+        z: 624.5
+        yaw: 135.0
+      - x: 1169.5
+        y: 82
+        z: 613.5
+        yaw: 112.8
+      - x: 1166.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 1169.5
+        y: 82
+        z: 587.5
+        yaw: 67.2
+      - x: 1176.5
+        y: 82
+        z: 576.5
+        yaw: 45.0
+      - x: 1187.5
+        y: 82
+        z: 569.5
+        yaw: 22.8
+      - x: 1200.5
+        y: 82
+        z: 566.5
+        yaw: 0.0
+      - x: 1213.5
+        y: 82
+        z: 569.5
+        yaw: -22.8
+      - x: 1224.5
+        y: 82
+        z: 576.5
+        yaw: -45.0
+      - x: 1231.5
+        y: 82
+        z: 587.5
+        yaw: -67.2
+      wave2:
+      - x: 1222.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 1216.5
+        y: 82
+        z: 616.5
+        yaw: -135.0
+      - x: 1200.5
+        y: 82
+        z: 622.5
+        yaw: 180.0
+      - x: 1184.5
+        y: 82
+        z: 616.5
+        yaw: 135.0
+      - x: 1178.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 1184.5
+        y: 82
+        z: 584.5
+        yaw: 45.0
+      - x: 1200.5
+        y: 82
+        z: 578.5
+        yaw: 0.0
+      - x: 1216.5
+        y: 82
+        z: 584.5
+        yaw: -45.0
+      final:
+      - x: 1186.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 1214.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      audience:
+      - x: 1200.5
+        y: 93
+        z: 553.5
+        yaw: 0.0
+      waiting:
+      - x: 1200.5
+        y: 127
+        z: 600.5
+        yaw: 0.0
+  crystal-aether:
+    display-name: Crystal - Amethyst Astral Dome
+    group: crystal
+    kit: crystal
+    schematic: crystal-aether.schem
+    paste:
+      x: 1600
+      y: 80
+      z: 600
+    bounds:
+      min-x: 1538
+      min-y: 79
+      min-z: 538
+      max-x: 1662
+      max-y: 140
+      max-z: 662
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 1634.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 1631.5
+        y: 82
+        z: 613.5
+        yaw: -112.8
+      - x: 1624.5
+        y: 82
+        z: 624.5
+        yaw: -135.0
+      - x: 1613.5
+        y: 82
+        z: 631.5
+        yaw: -157.2
+      - x: 1600.5
+        y: 82
+        z: 634.5
+        yaw: 180.0
+      - x: 1587.5
+        y: 82
+        z: 631.5
+        yaw: 157.2
+      - x: 1576.5
+        y: 82
+        z: 624.5
+        yaw: 135.0
+      - x: 1569.5
+        y: 82
+        z: 613.5
+        yaw: 112.8
+      - x: 1566.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 1569.5
+        y: 82
+        z: 587.5
+        yaw: 67.2
+      - x: 1576.5
+        y: 82
+        z: 576.5
+        yaw: 45.0
+      - x: 1587.5
+        y: 82
+        z: 569.5
+        yaw: 22.8
+      - x: 1600.5
+        y: 82
+        z: 566.5
+        yaw: 0.0
+      - x: 1613.5
+        y: 82
+        z: 569.5
+        yaw: -22.8
+      - x: 1624.5
+        y: 82
+        z: 576.5
+        yaw: -45.0
+      - x: 1631.5
+        y: 82
+        z: 587.5
+        yaw: -67.2
+      wave2:
+      - x: 1622.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 1616.5
+        y: 82
+        z: 616.5
+        yaw: -135.0
+      - x: 1600.5
+        y: 82
+        z: 622.5
+        yaw: 180.0
+      - x: 1584.5
+        y: 82
+        z: 616.5
+        yaw: 135.0
+      - x: 1578.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 1584.5
+        y: 82
+        z: 584.5
+        yaw: 45.0
+      - x: 1600.5
+        y: 82
+        z: 578.5
+        yaw: 0.0
+      - x: 1616.5
+        y: 82
+        z: 584.5
+        yaw: -45.0
+      final:
+      - x: 1586.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 1614.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      audience:
+      - x: 1600.5
+        y: 93
+        z: 553.5
+        yaw: 0.0
+      waiting:
+      - x: 1600.5
+        y: 127
+        z: 600.5
+        yaw: 0.0
+  smp-foundry:
+    display-name: SMP - Copper Steampunk Foundry
+    group: smp
+    kit: smp
+    schematic: smp-foundry.schem
+    paste:
+      x: 1900
+      y: 80
+      z: 600
+    bounds:
+      min-x: 1838
+      min-y: 79
+      min-z: 538
+      max-x: 1962
+      max-y: 140
+      max-z: 662
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 1934.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 1931.5
+        y: 82
+        z: 613.5
+        yaw: -112.8
+      - x: 1924.5
+        y: 82
+        z: 624.5
+        yaw: -135.0
+      - x: 1913.5
+        y: 82
+        z: 631.5
+        yaw: -157.2
+      - x: 1900.5
+        y: 82
+        z: 634.5
+        yaw: 180.0
+      - x: 1887.5
+        y: 82
+        z: 631.5
+        yaw: 157.2
+      - x: 1876.5
+        y: 82
+        z: 624.5
+        yaw: 135.0
+      - x: 1869.5
+        y: 82
+        z: 613.5
+        yaw: 112.8
+      - x: 1866.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 1869.5
+        y: 82
+        z: 587.5
+        yaw: 67.2
+      - x: 1876.5
+        y: 82
+        z: 576.5
+        yaw: 45.0
+      - x: 1887.5
+        y: 82
+        z: 569.5
+        yaw: 22.8
+      - x: 1900.5
+        y: 82
+        z: 566.5
+        yaw: 0.0
+      - x: 1913.5
+        y: 82
+        z: 569.5
+        yaw: -22.8
+      - x: 1924.5
+        y: 82
+        z: 576.5
+        yaw: -45.0
+      - x: 1931.5
+        y: 82
+        z: 587.5
+        yaw: -67.2
+      wave2:
+      - x: 1922.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 1916.5
+        y: 82
+        z: 616.5
+        yaw: -135.0
+      - x: 1900.5
+        y: 82
+        z: 622.5
+        yaw: 180.0
+      - x: 1884.5
+        y: 82
+        z: 616.5
+        yaw: 135.0
+      - x: 1878.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 1884.5
+        y: 82
+        z: 584.5
+        yaw: 45.0
+      - x: 1900.5
+        y: 82
+        z: 578.5
+        yaw: 0.0
+      - x: 1916.5
+        y: 82
+        z: 584.5
+        yaw: -45.0
+      final:
+      - x: 1886.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 1914.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      audience:
+      - x: 1900.5
+        y: 93
+        z: 553.5
+        yaw: 0.0
+      waiting:
+      - x: 1900.5
+        y: 127
+        z: 600.5
+        yaw: 0.0
+  diamond-pot-cyber:
+    display-name: Diamond Pot - Neon Prism Arena
+    group: diamond-pot
+    kit: diamond-pot
+    schematic: diamond-pot-cyber.schem
+    paste:
+      x: 2200
+      y: 80
+      z: 600
+    bounds:
+      min-x: 2138
+      min-y: 79
+      min-z: 538
+      max-x: 2262
+      max-y: 140
+      max-z: 662
+      combat-max-y: 118
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 2234.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 2231.5
+        y: 82
+        z: 613.5
+        yaw: -112.8
+      - x: 2224.5
+        y: 82
+        z: 624.5
+        yaw: -135.0
+      - x: 2213.5
+        y: 82
+        z: 631.5
+        yaw: -157.2
+      - x: 2200.5
+        y: 82
+        z: 634.5
+        yaw: 180.0
+      - x: 2187.5
+        y: 82
+        z: 631.5
+        yaw: 157.2
+      - x: 2176.5
+        y: 82
+        z: 624.5
+        yaw: 135.0
+      - x: 2169.5
+        y: 82
+        z: 613.5
+        yaw: 112.8
+      - x: 2166.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 2169.5
+        y: 82
+        z: 587.5
+        yaw: 67.2
+      - x: 2176.5
+        y: 82
+        z: 576.5
+        yaw: 45.0
+      - x: 2187.5
+        y: 82
+        z: 569.5
+        yaw: 22.8
+      - x: 2200.5
+        y: 82
+        z: 566.5
+        yaw: 0.0
+      - x: 2213.5
+        y: 82
+        z: 569.5
+        yaw: -22.8
+      - x: 2224.5
+        y: 82
+        z: 576.5
+        yaw: -45.0
+      - x: 2231.5
+        y: 82
+        z: 587.5
+        yaw: -67.2
+      wave2:
+      - x: 2222.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 2216.5
+        y: 82
+        z: 616.5
+        yaw: -135.0
+      - x: 2200.5
+        y: 82
+        z: 622.5
+        yaw: 180.0
+      - x: 2184.5
+        y: 82
+        z: 616.5
+        yaw: 135.0
+      - x: 2178.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 2184.5
+        y: 82
+        z: 584.5
+        yaw: 45.0
+      - x: 2200.5
+        y: 82
+        z: 578.5
+        yaw: 0.0
+      - x: 2216.5
+        y: 82
+        z: 584.5
+        yaw: -45.0
+      final:
+      - x: 2186.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 2214.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      audience:
+      - x: 2200.5
+        y: 93
+        z: 553.5
+        yaw: 0.0
+      waiting:
+      - x: 2200.5
+        y: 127
+        z: 600.5
+        yaw: 0.0
+  crystal-ffa-frost:
+    display-name: Crystal Terrain - Arctic Tundra Pit
+    group: crystal-ffa
+    kit: crystal
+    schematic: crystal-ffa-frost.schem
+    paste:
+      x: 2500
+      y: 66
+      z: 600
+    bounds:
+      min-x: 2438
+      min-y: 65
+      min-z: 538
+      max-x: 2562
+      max-y: 136
+      max-z: 662
+      combat-max-y: 114
+      playable-radius: 44
+    spawns:
+      wave1:
+      - x: 2534.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 2531.5
+        y: 82
+        z: 613.5
+        yaw: -112.8
+      - x: 2524.5
+        y: 82
+        z: 624.5
+        yaw: -135.0
+      - x: 2513.5
+        y: 82
+        z: 631.5
+        yaw: -157.2
+      - x: 2500.5
+        y: 82
+        z: 634.5
+        yaw: 180.0
+      - x: 2487.5
+        y: 82
+        z: 631.5
+        yaw: 157.2
+      - x: 2476.5
+        y: 82
+        z: 624.5
+        yaw: 135.0
+      - x: 2469.5
+        y: 82
+        z: 613.5
+        yaw: 112.8
+      - x: 2466.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 2469.5
+        y: 82
+        z: 587.5
+        yaw: 67.2
+      - x: 2476.5
+        y: 82
+        z: 576.5
+        yaw: 45.0
+      - x: 2487.5
+        y: 82
+        z: 569.5
+        yaw: 22.8
+      - x: 2500.5
+        y: 82
+        z: 566.5
+        yaw: 0.0
+      - x: 2513.5
+        y: 82
+        z: 569.5
+        yaw: -22.8
+      - x: 2524.5
+        y: 82
+        z: 576.5
+        yaw: -45.0
+      - x: 2531.5
+        y: 82
+        z: 587.5
+        yaw: -67.2
+      wave2:
+      - x: 2522.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 2516.5
+        y: 82
+        z: 616.5
+        yaw: -135.0
+      - x: 2500.5
+        y: 82
+        z: 622.5
+        yaw: 180.0
+      - x: 2484.5
+        y: 82
+        z: 616.5
+        yaw: 135.0
+      - x: 2478.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      - x: 2484.5
+        y: 82
+        z: 584.5
+        yaw: 45.0
+      - x: 2500.5
+        y: 82
+        z: 578.5
+        yaw: 0.0
+      - x: 2516.5
+        y: 82
+        z: 584.5
+        yaw: -45.0
+      final:
+      - x: 2486.5
+        y: 82
+        z: 600.5
+        yaw: -90.0
+      - x: 2514.5
+        y: 82
+        z: 600.5
+        yaw: 90.0
+      audience:
+      - x: 2500.5
+        y: 95
+        z: 553.5
+        yaw: 0.0
+      waiting:
+      - x: 2500.5
+        y: 123
+        z: 600.5
+        yaw: 0.0
   duel-nethpot:
-    display-name: NethPot 1v1 - Nether Sanctum
+    display-name: NethPot 1v1 - Obsidian Cathedral
+    group: duel-nethpot
+    kit: nethpot
     schematic: duel-nethpot.schem
     paste:
       x: 0
       y: 80
-      z: 400
+      z: -300
     bounds:
-      min-x: -34
+      min-x: -40
       min-y: 79
-      min-z: 366
-      max-x: 34
-      max-y: 118
-      max-z: 434
-      combat-max-y: 106
-      playable-radius: 22
+      min-z: -340
+      max-x: 40
+      max-y: 122
+      max-z: -260
+      combat-max-y: 108
+      playable-radius: 27
     spawns:
       wave1:
-      - x: 14.5
+      - x: 18.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 0.5
+      - x: 9.5
         y: 82
-        z: 414.5
-        yaw: 180.0
-      - x: -13.5
+        z: -283.5
+        yaw: -150.6
+      - x: -8.5
         y: 82
-        z: 400.5
+        z: -283.5
+        yaw: 150.6
+      - x: -17.5
+        y: 82
+        z: -299.5
         yaw: 90.0
-      - x: 0.5
+      - x: -8.5
         y: 82
-        z: 386.5
-        yaw: 0.0
+        z: -315.5
+        yaw: 29.4
+      - x: 9.5
+        y: 82
+        z: -315.5
+        yaw: -29.4
       wave2:
-      - x: -12.5
+      - x: -15.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 13.5
+      - x: 16.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       final:
-      - x: -12.5
+      - x: -15.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 13.5
+      - x: 16.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       audience:
       - x: 0.5
-        y: 90
-        z: 380.5
+        y: 91
+        z: -328.5
         yaw: 0.0
       waiting: []
   duel-axe-shield:
-    display-name: Axe & Shield 1v1 - Ironkeep Pit
+    display-name: Axe & Shield 1v1 - Ironkeep Court
+    group: duel-axe-shield
+    kit: axe-shield
     schematic: duel-axe-shield.schem
     paste:
       x: 300
       y: 80
-      z: 400
+      z: -300
     bounds:
-      min-x: 266
+      min-x: 260
       min-y: 79
-      min-z: 366
-      max-x: 334
-      max-y: 118
-      max-z: 434
-      combat-max-y: 106
-      playable-radius: 22
+      min-z: -340
+      max-x: 340
+      max-y: 122
+      max-z: -260
+      combat-max-y: 108
+      playable-radius: 27
     spawns:
       wave1:
-      - x: 314.5
+      - x: 318.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 300.5
+      - x: 309.5
         y: 82
-        z: 414.5
-        yaw: 180.0
-      - x: 286.5
+        z: -283.5
+        yaw: -150.6
+      - x: 291.5
         y: 82
-        z: 400.5
+        z: -283.5
+        yaw: 150.6
+      - x: 282.5
+        y: 82
+        z: -299.5
         yaw: 90.0
-      - x: 300.5
+      - x: 291.5
         y: 82
-        z: 386.5
-        yaw: 0.0
+        z: -315.5
+        yaw: 29.4
+      - x: 309.5
+        y: 82
+        z: -315.5
+        yaw: -29.4
       wave2:
-      - x: 287.5
+      - x: 284.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 313.5
+      - x: 316.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       final:
-      - x: 287.5
+      - x: 284.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 313.5
+      - x: 316.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       audience:
       - x: 300.5
-        y: 90
-        z: 380.5
+        y: 91
+        z: -328.5
         yaw: 0.0
       waiting: []
   duel-build-uhc:
-    display-name: Build UHC 1v1 - Brook Valley
+    display-name: Build UHC 1v1 - Emerald Glade
+    group: duel-build-uhc
+    kit: build-uhc
     schematic: duel-build-uhc.schem
     paste:
       x: 600
       y: 80
-      z: 400
+      z: -300
     bounds:
-      min-x: 566
+      min-x: 560
       min-y: 79
-      min-z: 366
-      max-x: 634
-      max-y: 118
-      max-z: 434
-      combat-max-y: 106
-      playable-radius: 22
+      min-z: -340
+      max-x: 640
+      max-y: 122
+      max-z: -260
+      combat-max-y: 108
+      playable-radius: 27
     spawns:
       wave1:
-      - x: 614.5
+      - x: 618.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 600.5
+      - x: 609.5
         y: 82
-        z: 414.5
-        yaw: 180.0
-      - x: 586.5
+        z: -283.5
+        yaw: -150.6
+      - x: 591.5
         y: 82
-        z: 400.5
+        z: -283.5
+        yaw: 150.6
+      - x: 582.5
+        y: 82
+        z: -299.5
         yaw: 90.0
-      - x: 600.5
+      - x: 591.5
         y: 82
-        z: 386.5
-        yaw: 0.0
+        z: -315.5
+        yaw: 29.4
+      - x: 609.5
+        y: 82
+        z: -315.5
+        yaw: -29.4
       wave2:
-      - x: 587.5
+      - x: 584.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 613.5
+      - x: 616.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       final:
-      - x: 587.5
+      - x: 584.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 613.5
+      - x: 616.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       audience:
       - x: 600.5
-        y: 90
-        z: 380.5
+        y: 91
+        z: -328.5
         yaw: 0.0
       waiting: []
   duel-sword:
-    display-name: Sword 1v1 - Gladiator Ring
+    display-name: Sword 1v1 - Roman Colosseum
+    group: duel-sword
+    kit: sword
     schematic: duel-sword.schem
     paste:
       x: 900
       y: 80
-      z: 400
+      z: -300
     bounds:
-      min-x: 866
+      min-x: 860
       min-y: 79
-      min-z: 366
-      max-x: 934
-      max-y: 118
-      max-z: 434
-      combat-max-y: 106
-      playable-radius: 22
+      min-z: -340
+      max-x: 940
+      max-y: 122
+      max-z: -260
+      combat-max-y: 108
+      playable-radius: 27
     spawns:
       wave1:
-      - x: 914.5
+      - x: 918.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 900.5
+      - x: 909.5
         y: 82
-        z: 414.5
-        yaw: 180.0
-      - x: 886.5
+        z: -283.5
+        yaw: -150.6
+      - x: 891.5
         y: 82
-        z: 400.5
+        z: -283.5
+        yaw: 150.6
+      - x: 882.5
+        y: 82
+        z: -299.5
         yaw: 90.0
-      - x: 900.5
+      - x: 891.5
         y: 82
-        z: 386.5
-        yaw: 0.0
+        z: -315.5
+        yaw: 29.4
+      - x: 909.5
+        y: 82
+        z: -315.5
+        yaw: -29.4
       wave2:
-      - x: 887.5
+      - x: 884.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 913.5
+      - x: 916.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       final:
-      - x: 887.5
+      - x: 884.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 913.5
+      - x: 916.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       audience:
       - x: 900.5
-        y: 90
-        z: 380.5
+        y: 91
+        z: -328.5
         yaw: 0.0
       waiting: []
   duel-uhc:
-    display-name: UHC 1v1 - Alpine Clearing
+    display-name: UHC 1v1 - Alpine Valley
+    group: duel-uhc
+    kit: uhc
     schematic: duel-uhc.schem
     paste:
       x: 1200
       y: 80
-      z: 400
+      z: -300
     bounds:
-      min-x: 1166
+      min-x: 1160
       min-y: 79
-      min-z: 366
-      max-x: 1234
-      max-y: 118
-      max-z: 434
-      combat-max-y: 106
-      playable-radius: 22
+      min-z: -340
+      max-x: 1240
+      max-y: 122
+      max-z: -260
+      combat-max-y: 108
+      playable-radius: 27
     spawns:
       wave1:
-      - x: 1214.5
+      - x: 1218.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 1200.5
+      - x: 1209.5
         y: 82
-        z: 414.5
-        yaw: 180.0
-      - x: 1186.5
+        z: -283.5
+        yaw: -150.6
+      - x: 1191.5
         y: 82
-        z: 400.5
+        z: -283.5
+        yaw: 150.6
+      - x: 1182.5
+        y: 82
+        z: -299.5
         yaw: 90.0
-      - x: 1200.5
+      - x: 1191.5
         y: 82
-        z: 386.5
-        yaw: 0.0
+        z: -315.5
+        yaw: 29.4
+      - x: 1209.5
+        y: 82
+        z: -315.5
+        yaw: -29.4
       wave2:
-      - x: 1187.5
+      - x: 1184.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 1213.5
+      - x: 1216.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       final:
-      - x: 1187.5
+      - x: 1184.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 1213.5
+      - x: 1216.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       audience:
       - x: 1200.5
-        y: 90
-        z: 380.5
+        y: 91
+        z: -328.5
         yaw: 0.0
       waiting: []
   duel-crystal:
-    display-name: Crystal 1v1 - End Pit
+    display-name: Crystal 1v1 - End Rift Pit
+    group: duel-crystal
+    kit: crystal
     schematic: duel-crystal.schem
     paste:
       x: 1600
       y: 80
-      z: 400
+      z: -300
     bounds:
-      min-x: 1566
+      min-x: 1560
       min-y: 79
-      min-z: 366
-      max-x: 1634
-      max-y: 118
-      max-z: 434
-      combat-max-y: 106
-      playable-radius: 22
+      min-z: -340
+      max-x: 1640
+      max-y: 122
+      max-z: -260
+      combat-max-y: 108
+      playable-radius: 27
     spawns:
       wave1:
-      - x: 1614.5
+      - x: 1618.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 1600.5
+      - x: 1609.5
         y: 82
-        z: 414.5
-        yaw: 180.0
-      - x: 1586.5
+        z: -283.5
+        yaw: -150.6
+      - x: 1591.5
         y: 82
-        z: 400.5
+        z: -283.5
+        yaw: 150.6
+      - x: 1582.5
+        y: 82
+        z: -299.5
         yaw: 90.0
-      - x: 1600.5
+      - x: 1591.5
         y: 82
-        z: 386.5
-        yaw: 0.0
+        z: -315.5
+        yaw: 29.4
+      - x: 1609.5
+        y: 82
+        z: -315.5
+        yaw: -29.4
       wave2:
-      - x: 1587.5
+      - x: 1584.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 1613.5
+      - x: 1616.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       final:
-      - x: 1587.5
+      - x: 1584.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 1613.5
+      - x: 1616.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       audience:
       - x: 1600.5
-        y: 90
-        z: 380.5
+        y: 91
+        z: -328.5
         yaw: 0.0
       waiting: []
   duel-smp:
-    display-name: SMP 1v1 - Ruined Chapel
+    display-name: SMP 1v1 - Royal Square
+    group: duel-smp
+    kit: smp
     schematic: duel-smp.schem
     paste:
       x: 1900
       y: 80
-      z: 400
+      z: -300
     bounds:
-      min-x: 1866
+      min-x: 1860
       min-y: 79
-      min-z: 366
-      max-x: 1934
-      max-y: 118
-      max-z: 434
-      combat-max-y: 106
-      playable-radius: 22
+      min-z: -340
+      max-x: 1940
+      max-y: 122
+      max-z: -260
+      combat-max-y: 108
+      playable-radius: 27
     spawns:
       wave1:
-      - x: 1914.5
+      - x: 1918.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 1900.5
+      - x: 1909.5
         y: 82
-        z: 414.5
-        yaw: 180.0
-      - x: 1886.5
+        z: -283.5
+        yaw: -150.6
+      - x: 1891.5
         y: 82
-        z: 400.5
+        z: -283.5
+        yaw: 150.6
+      - x: 1882.5
+        y: 82
+        z: -299.5
         yaw: 90.0
-      - x: 1900.5
+      - x: 1891.5
         y: 82
-        z: 386.5
-        yaw: 0.0
+        z: -315.5
+        yaw: 29.4
+      - x: 1909.5
+        y: 82
+        z: -315.5
+        yaw: -29.4
       wave2:
-      - x: 1887.5
+      - x: 1884.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 1913.5
+      - x: 1916.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       final:
-      - x: 1887.5
+      - x: 1884.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 1913.5
+      - x: 1916.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       audience:
       - x: 1900.5
-        y: 90
-        z: 380.5
+        y: 91
+        z: -328.5
         yaw: 0.0
       waiting: []
   duel-diamond-pot:
-    display-name: Diamond Pot 1v1 - Frost Chamber
+    display-name: Diamond Pot 1v1 - Atlantis Court
+    group: duel-diamond-pot
+    kit: diamond-pot
     schematic: duel-diamond-pot.schem
     paste:
       x: 2200
       y: 80
-      z: 400
+      z: -300
     bounds:
-      min-x: 2166
+      min-x: 2160
       min-y: 79
-      min-z: 366
-      max-x: 2234
-      max-y: 118
-      max-z: 434
-      combat-max-y: 106
-      playable-radius: 22
+      min-z: -340
+      max-x: 2240
+      max-y: 122
+      max-z: -260
+      combat-max-y: 108
+      playable-radius: 27
     spawns:
       wave1:
-      - x: 2214.5
+      - x: 2218.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 2200.5
+      - x: 2209.5
         y: 82
-        z: 414.5
-        yaw: 180.0
-      - x: 2186.5
+        z: -283.5
+        yaw: -150.6
+      - x: 2191.5
         y: 82
-        z: 400.5
+        z: -283.5
+        yaw: 150.6
+      - x: 2182.5
+        y: 82
+        z: -299.5
         yaw: 90.0
-      - x: 2200.5
+      - x: 2191.5
         y: 82
-        z: 386.5
-        yaw: 0.0
+        z: -315.5
+        yaw: 29.4
+      - x: 2209.5
+        y: 82
+        z: -315.5
+        yaw: -29.4
       wave2:
-      - x: 2187.5
+      - x: 2184.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 2213.5
+      - x: 2216.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       final:
-      - x: 2187.5
+      - x: 2184.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: -90.0
-      - x: 2213.5
+      - x: 2216.5
         y: 82
-        z: 400.5
+        z: -299.5
         yaw: 90.0
       audience:
       - x: 2200.5
-        y: 90
-        z: 380.5
+        y: 91
+        z: -328.5
+        yaw: 0.0
+      waiting: []
+  duel-nethpot-2:
+    display-name: NethPot 1v1 - Crimson Basalt Keep
+    group: duel-nethpot
+    kit: nethpot
+    schematic: duel-nethpot-2.schem
+    paste:
+      x: 0
+      y: 80
+      z: -600
+    bounds:
+      min-x: -40
+      min-y: 79
+      min-z: -640
+      max-x: 40
+      max-y: 122
+      max-z: -560
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 18.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 9.5
+        y: 82
+        z: -583.5
+        yaw: -150.6
+      - x: -8.5
+        y: 82
+        z: -583.5
+        yaw: 150.6
+      - x: -17.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      - x: -8.5
+        y: 82
+        z: -615.5
+        yaw: 29.4
+      - x: 9.5
+        y: 82
+        z: -615.5
+        yaw: -29.4
+      wave2:
+      - x: -15.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 16.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      final:
+      - x: -15.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 16.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      audience:
+      - x: 0.5
+        y: 91
+        z: -628.5
+        yaw: 0.0
+      waiting: []
+  duel-axe-shield-2:
+    display-name: Axe & Shield 1v1 - Valhalla Ring
+    group: duel-axe-shield
+    kit: axe-shield
+    schematic: duel-axe-shield-2.schem
+    paste:
+      x: 300
+      y: 80
+      z: -600
+    bounds:
+      min-x: 260
+      min-y: 79
+      min-z: -640
+      max-x: 340
+      max-y: 122
+      max-z: -560
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 318.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 309.5
+        y: 82
+        z: -583.5
+        yaw: -150.6
+      - x: 291.5
+        y: 82
+        z: -583.5
+        yaw: 150.6
+      - x: 282.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      - x: 291.5
+        y: 82
+        z: -615.5
+        yaw: 29.4
+      - x: 309.5
+        y: 82
+        z: -615.5
+        yaw: -29.4
+      wave2:
+      - x: 284.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 316.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      final:
+      - x: 284.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 316.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      audience:
+      - x: 300.5
+        y: 91
+        z: -628.5
+        yaw: 0.0
+      waiting: []
+  duel-build-uhc-2:
+    display-name: Build UHC 1v1 - Sunburst Oasis
+    group: duel-build-uhc
+    kit: build-uhc
+    schematic: duel-build-uhc-2.schem
+    paste:
+      x: 600
+      y: 80
+      z: -600
+    bounds:
+      min-x: 560
+      min-y: 79
+      min-z: -640
+      max-x: 640
+      max-y: 122
+      max-z: -560
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 618.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 609.5
+        y: 82
+        z: -583.5
+        yaw: -150.6
+      - x: 591.5
+        y: 82
+        z: -583.5
+        yaw: 150.6
+      - x: 582.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      - x: 591.5
+        y: 82
+        z: -615.5
+        yaw: 29.4
+      - x: 609.5
+        y: 82
+        z: -615.5
+        yaw: -29.4
+      wave2:
+      - x: 584.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 616.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      final:
+      - x: 584.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 616.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      audience:
+      - x: 600.5
+        y: 91
+        z: -628.5
+        yaw: 0.0
+      waiting: []
+  duel-sword-2:
+    display-name: Sword 1v1 - Imperial Sakura Dojo
+    group: duel-sword
+    kit: sword
+    schematic: duel-sword-2.schem
+    paste:
+      x: 900
+      y: 80
+      z: -600
+    bounds:
+      min-x: 860
+      min-y: 79
+      min-z: -640
+      max-x: 940
+      max-y: 122
+      max-z: -560
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 918.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 909.5
+        y: 82
+        z: -583.5
+        yaw: -150.6
+      - x: 891.5
+        y: 82
+        z: -583.5
+        yaw: 150.6
+      - x: 882.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      - x: 891.5
+        y: 82
+        z: -615.5
+        yaw: 29.4
+      - x: 909.5
+        y: 82
+        z: -615.5
+        yaw: -29.4
+      wave2:
+      - x: 884.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 916.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      final:
+      - x: 884.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 916.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      audience:
+      - x: 900.5
+        y: 91
+        z: -628.5
+        yaw: 0.0
+      waiting: []
+  duel-uhc-2:
+    display-name: UHC 1v1 - Savanna Canyon
+    group: duel-uhc
+    kit: uhc
+    schematic: duel-uhc-2.schem
+    paste:
+      x: 1200
+      y: 80
+      z: -600
+    bounds:
+      min-x: 1160
+      min-y: 79
+      min-z: -640
+      max-x: 1240
+      max-y: 122
+      max-z: -560
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 1218.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 1209.5
+        y: 82
+        z: -583.5
+        yaw: -150.6
+      - x: 1191.5
+        y: 82
+        z: -583.5
+        yaw: 150.6
+      - x: 1182.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      - x: 1191.5
+        y: 82
+        z: -615.5
+        yaw: 29.4
+      - x: 1209.5
+        y: 82
+        z: -615.5
+        yaw: -29.4
+      wave2:
+      - x: 1184.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 1216.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      final:
+      - x: 1184.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 1216.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      audience:
+      - x: 1200.5
+        y: 91
+        z: -628.5
+        yaw: 0.0
+      waiting: []
+  duel-crystal-2:
+    display-name: Crystal 1v1 - Obsidian Monolith
+    group: duel-crystal
+    kit: crystal
+    schematic: duel-crystal-2.schem
+    paste:
+      x: 1600
+      y: 80
+      z: -600
+    bounds:
+      min-x: 1560
+      min-y: 79
+      min-z: -640
+      max-x: 1640
+      max-y: 122
+      max-z: -560
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 1618.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 1609.5
+        y: 82
+        z: -583.5
+        yaw: -150.6
+      - x: 1591.5
+        y: 82
+        z: -583.5
+        yaw: 150.6
+      - x: 1582.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      - x: 1591.5
+        y: 82
+        z: -615.5
+        yaw: 29.4
+      - x: 1609.5
+        y: 82
+        z: -615.5
+        yaw: -29.4
+      wave2:
+      - x: 1584.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 1616.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      final:
+      - x: 1584.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 1616.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      audience:
+      - x: 1600.5
+        y: 91
+        z: -628.5
+        yaw: 0.0
+      waiting: []
+  duel-smp-2:
+    display-name: SMP 1v1 - Harbor Dock
+    group: duel-smp
+    kit: smp
+    schematic: duel-smp-2.schem
+    paste:
+      x: 1900
+      y: 80
+      z: -600
+    bounds:
+      min-x: 1860
+      min-y: 79
+      min-z: -640
+      max-x: 1940
+      max-y: 122
+      max-z: -560
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 1918.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 1909.5
+        y: 82
+        z: -583.5
+        yaw: -150.6
+      - x: 1891.5
+        y: 82
+        z: -583.5
+        yaw: 150.6
+      - x: 1882.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      - x: 1891.5
+        y: 82
+        z: -615.5
+        yaw: 29.4
+      - x: 1909.5
+        y: 82
+        z: -615.5
+        yaw: -29.4
+      wave2:
+      - x: 1884.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 1916.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      final:
+      - x: 1884.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 1916.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      audience:
+      - x: 1900.5
+        y: 91
+        z: -628.5
+        yaw: 0.0
+      waiting: []
+  duel-diamond-pot-2:
+    display-name: Diamond Pot 1v1 - Frost Glacier
+    group: duel-diamond-pot
+    kit: diamond-pot
+    schematic: duel-diamond-pot-2.schem
+    paste:
+      x: 2200
+      y: 80
+      z: -600
+    bounds:
+      min-x: 2160
+      min-y: 79
+      min-z: -640
+      max-x: 2240
+      max-y: 122
+      max-z: -560
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 2218.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 2209.5
+        y: 82
+        z: -583.5
+        yaw: -150.6
+      - x: 2191.5
+        y: 82
+        z: -583.5
+        yaw: 150.6
+      - x: 2182.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      - x: 2191.5
+        y: 82
+        z: -615.5
+        yaw: 29.4
+      - x: 2209.5
+        y: 82
+        z: -615.5
+        yaw: -29.4
+      wave2:
+      - x: 2184.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 2216.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      final:
+      - x: 2184.5
+        y: 82
+        z: -599.5
+        yaw: -90.0
+      - x: 2216.5
+        y: 82
+        z: -599.5
+        yaw: 90.0
+      audience:
+      - x: 2200.5
+        y: 91
+        z: -628.5
+        yaw: 0.0
+      waiting: []
+  duel-nethpot-3:
+    display-name: NethPot 1v1 - Soulflame Sanctum
+    group: duel-nethpot
+    kit: nethpot
+    schematic: duel-nethpot-3.schem
+    paste:
+      x: 0
+      y: 80
+      z: -900
+    bounds:
+      min-x: -40
+      min-y: 79
+      min-z: -940
+      max-x: 40
+      max-y: 122
+      max-z: -860
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 18.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 9.5
+        y: 82
+        z: -883.5
+        yaw: -150.6
+      - x: -8.5
+        y: 82
+        z: -883.5
+        yaw: 150.6
+      - x: -17.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      - x: -8.5
+        y: 82
+        z: -915.5
+        yaw: 29.4
+      - x: 9.5
+        y: 82
+        z: -915.5
+        yaw: -29.4
+      wave2:
+      - x: -15.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 16.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      final:
+      - x: -15.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 16.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      audience:
+      - x: 0.5
+        y: 91
+        z: -928.5
+        yaw: 0.0
+      waiting: []
+  duel-axe-shield-3:
+    display-name: Axe & Shield 1v1 - Frosthold Bastion
+    group: duel-axe-shield
+    kit: axe-shield
+    schematic: duel-axe-shield-3.schem
+    paste:
+      x: 300
+      y: 80
+      z: -900
+    bounds:
+      min-x: 260
+      min-y: 79
+      min-z: -940
+      max-x: 340
+      max-y: 122
+      max-z: -860
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 318.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 309.5
+        y: 82
+        z: -883.5
+        yaw: -150.6
+      - x: 291.5
+        y: 82
+        z: -883.5
+        yaw: 150.6
+      - x: 282.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      - x: 291.5
+        y: 82
+        z: -915.5
+        yaw: 29.4
+      - x: 309.5
+        y: 82
+        z: -915.5
+        yaw: -29.4
+      wave2:
+      - x: 284.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 316.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      final:
+      - x: 284.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 316.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      audience:
+      - x: 300.5
+        y: 91
+        z: -928.5
+        yaw: 0.0
+      waiting: []
+  duel-build-uhc-3:
+    display-name: Build UHC 1v1 - Nordic Pine
+    group: duel-build-uhc
+    kit: build-uhc
+    schematic: duel-build-uhc-3.schem
+    paste:
+      x: 600
+      y: 80
+      z: -900
+    bounds:
+      min-x: 560
+      min-y: 79
+      min-z: -940
+      max-x: 640
+      max-y: 122
+      max-z: -860
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 618.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 609.5
+        y: 82
+        z: -883.5
+        yaw: -150.6
+      - x: 591.5
+        y: 82
+        z: -883.5
+        yaw: 150.6
+      - x: 582.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      - x: 591.5
+        y: 82
+        z: -915.5
+        yaw: 29.4
+      - x: 609.5
+        y: 82
+        z: -915.5
+        yaw: -29.4
+      wave2:
+      - x: 584.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 616.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      final:
+      - x: 584.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 616.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      audience:
+      - x: 600.5
+        y: 91
+        z: -928.5
+        yaw: 0.0
+      waiting: []
+  duel-sword-3:
+    display-name: Sword 1v1 - Olympus Temple
+    group: duel-sword
+    kit: sword
+    schematic: duel-sword-3.schem
+    paste:
+      x: 900
+      y: 80
+      z: -900
+    bounds:
+      min-x: 860
+      min-y: 79
+      min-z: -940
+      max-x: 940
+      max-y: 122
+      max-z: -860
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 918.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 909.5
+        y: 82
+        z: -883.5
+        yaw: -150.6
+      - x: 891.5
+        y: 82
+        z: -883.5
+        yaw: 150.6
+      - x: 882.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      - x: 891.5
+        y: 82
+        z: -915.5
+        yaw: 29.4
+      - x: 909.5
+        y: 82
+        z: -915.5
+        yaw: -29.4
+      wave2:
+      - x: 884.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 916.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      final:
+      - x: 884.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 916.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      audience:
+      - x: 900.5
+        y: 91
+        z: -928.5
+        yaw: 0.0
+      waiting: []
+  duel-uhc-3:
+    display-name: UHC 1v1 - Jungle Ruins
+    group: duel-uhc
+    kit: uhc
+    schematic: duel-uhc-3.schem
+    paste:
+      x: 1200
+      y: 80
+      z: -900
+    bounds:
+      min-x: 1160
+      min-y: 79
+      min-z: -940
+      max-x: 1240
+      max-y: 122
+      max-z: -860
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 1218.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 1209.5
+        y: 82
+        z: -883.5
+        yaw: -150.6
+      - x: 1191.5
+        y: 82
+        z: -883.5
+        yaw: 150.6
+      - x: 1182.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      - x: 1191.5
+        y: 82
+        z: -915.5
+        yaw: 29.4
+      - x: 1209.5
+        y: 82
+        z: -915.5
+        yaw: -29.4
+      wave2:
+      - x: 1184.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 1216.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      final:
+      - x: 1184.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 1216.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      audience:
+      - x: 1200.5
+        y: 91
+        z: -928.5
+        yaw: 0.0
+      waiting: []
+  duel-crystal-3:
+    display-name: Crystal 1v1 - Amethyst Dome
+    group: duel-crystal
+    kit: crystal
+    schematic: duel-crystal-3.schem
+    paste:
+      x: 1600
+      y: 80
+      z: -900
+    bounds:
+      min-x: 1560
+      min-y: 79
+      min-z: -940
+      max-x: 1640
+      max-y: 122
+      max-z: -860
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 1618.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 1609.5
+        y: 82
+        z: -883.5
+        yaw: -150.6
+      - x: 1591.5
+        y: 82
+        z: -883.5
+        yaw: 150.6
+      - x: 1582.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      - x: 1591.5
+        y: 82
+        z: -915.5
+        yaw: 29.4
+      - x: 1609.5
+        y: 82
+        z: -915.5
+        yaw: -29.4
+      wave2:
+      - x: 1584.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 1616.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      final:
+      - x: 1584.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 1616.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      audience:
+      - x: 1600.5
+        y: 91
+        z: -928.5
+        yaw: 0.0
+      waiting: []
+  duel-smp-3:
+    display-name: SMP 1v1 - Copper Foundry
+    group: duel-smp
+    kit: smp
+    schematic: duel-smp-3.schem
+    paste:
+      x: 1900
+      y: 80
+      z: -900
+    bounds:
+      min-x: 1860
+      min-y: 79
+      min-z: -940
+      max-x: 1940
+      max-y: 122
+      max-z: -860
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 1918.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 1909.5
+        y: 82
+        z: -883.5
+        yaw: -150.6
+      - x: 1891.5
+        y: 82
+        z: -883.5
+        yaw: 150.6
+      - x: 1882.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      - x: 1891.5
+        y: 82
+        z: -915.5
+        yaw: 29.4
+      - x: 1909.5
+        y: 82
+        z: -915.5
+        yaw: -29.4
+      wave2:
+      - x: 1884.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 1916.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      final:
+      - x: 1884.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 1916.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      audience:
+      - x: 1900.5
+        y: 91
+        z: -928.5
+        yaw: 0.0
+      waiting: []
+  duel-diamond-pot-3:
+    display-name: Diamond Pot 1v1 - Neon Prism
+    group: duel-diamond-pot
+    kit: diamond-pot
+    schematic: duel-diamond-pot-3.schem
+    paste:
+      x: 2200
+      y: 80
+      z: -900
+    bounds:
+      min-x: 2160
+      min-y: 79
+      min-z: -940
+      max-x: 2240
+      max-y: 122
+      max-z: -860
+      combat-max-y: 108
+      playable-radius: 27
+    spawns:
+      wave1:
+      - x: 2218.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 2209.5
+        y: 82
+        z: -883.5
+        yaw: -150.6
+      - x: 2191.5
+        y: 82
+        z: -883.5
+        yaw: 150.6
+      - x: 2182.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      - x: 2191.5
+        y: 82
+        z: -915.5
+        yaw: 29.4
+      - x: 2209.5
+        y: 82
+        z: -915.5
+        yaw: -29.4
+      wave2:
+      - x: 2184.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 2216.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      final:
+      - x: 2184.5
+        y: 82
+        z: -899.5
+        yaw: -90.0
+      - x: 2216.5
+        y: 82
+        z: -899.5
+        yaw: 90.0
+      audience:
+      - x: 2200.5
+        y: 91
+        z: -928.5
         yaw: 0.0
       waiting: []

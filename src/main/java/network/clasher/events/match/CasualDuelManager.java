@@ -246,23 +246,25 @@ public final class CasualDuelManager implements Listener {
      * then automatically overflows into any free dedicated duel arena (up to 8 simultaneous same-kit 1v1s!).
      */
     public String allocateFreeDuelArena(String kitId, boolean preferLarge) {
+        java.util.function.Predicate<String> busyCheck = id -> isArenaBusy(id) || events.isArenaInUse(id);
         if (preferLarge) {
-            if (arenas.exists(kitId) && !isArenaBusy(kitId) && !events.isArenaInUse(kitId)) return kitId;
+            List<String> matchingMain = new ArrayList<>();
+            for (String m : arenas.mainArenasForGroup(kitId)) {
+                if (!busyCheck.test(m)) matchingMain.add(m);
+            }
+            if (!matchingMain.isEmpty()) {
+                return matchingMain.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(matchingMain.size()));
+            }
+            List<String> anyMain = new ArrayList<>();
             for (String main : arenas.mainArenaIds()) {
-                if (!isArenaBusy(main) && !events.isArenaInUse(main)) return main;
+                if (!busyCheck.test(main)) anyMain.add(main);
+            }
+            if (!anyMain.isEmpty()) {
+                return anyMain.get(java.util.concurrent.ThreadLocalRandom.current().nextInt(anyMain.size()));
             }
         }
-        String primary = arenas.duelArenaId(kitId);
-        if (arenas.exists(primary) && !isArenaBusy(primary) && !events.isArenaInUse(primary)) {
-            return primary;
-        }
-        // Dynamic multi-slot overflow into ANY free dedicated 1v1 duel arena!
-        for (String duelId : arenas.duelArenaIds()) {
-            if (!isArenaBusy(duelId) && !events.isArenaInUse(duelId)) {
-                return duelId;
-            }
-        }
-        return null;
+        // Automatically rotates across all 3 themed 1v1 duel arenas for this kit, then overflows to all 24 duel arenas!
+        return arenas.pickFreeDuelArena(kitId, busyCheck, java.util.concurrent.ThreadLocalRandom.current());
     }
 
     public int freeDuelArenaCount() {
@@ -354,7 +356,7 @@ public final class CasualDuelManager implements Listener {
                 queuedKitByPlayer.put(matchedOpponent.getUniqueId(), kitId);
                 q.addLast(id);
                 queuedKitByPlayer.put(id, kitId);
-                player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>All 8 duel arenas are currently full — you are next in line for <gold>" + FormatUtil.escape(modeLabel) + "</gold>!</yellow>"));
+                player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>All " + arenas.duelArenaIds().size() + " duel arenas are currently full — you are next in line for <gold>" + FormatUtil.escape(modeLabel) + "</gold>!</yellow>"));
                 return;
             }
             matchedOpponent.sendMessage(FormatUtil.mm(PREFIX + "<green><bold>MATCH FOUND!</bold></green> <yellow>"
@@ -454,7 +456,7 @@ public final class CasualDuelManager implements Listener {
             return;
         }
         if (allocateFreeDuelArena(kitId, false) == null) {
-            challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>All 8 duel arenas are currently full — try again in a few seconds!</red>"));
+            challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>All " + arenas.duelArenaIds().size() + " duel arenas are currently full — try again in a few seconds!</red>"));
             return;
         }
 

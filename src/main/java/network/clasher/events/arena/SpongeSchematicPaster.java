@@ -147,48 +147,48 @@ public final class SpongeSchematicPaster {
             }
         }
 
-        // Pre-collect placements in YZX order so terrain/floors place before lanterns/fences
-        List<long[]> ops = new ArrayList<>(Math.min(schem.blocks().length, 65536));
-        int baseX = originX + schem.offsetX();
-        int baseY = originY + schem.offsetY();
-        int baseZ = originZ + schem.offsetZ();
-        int w = schem.width(), h = schem.height(), l = schem.length();
-        int[] blocks = schem.blocks();
-
-        for (int y = 0; y < h; y++) {
-            for (int z = 0; z < l; z++) {
-                int rowBase = (y * l + z) * w;
-                for (int x = 0; x < w; x++) {
-                    int palId = blocks[rowBase + x];
-                    if (palId < 0 || palId >= resolvedPalette.length) continue;
-                    String name = schem.palette()[palId];
-                    if (skipAir && "minecraft:air".equals(name)) continue;
-                    if (resolvedPalette[palId] == null) continue;
-                    ops.add(new long[]{baseX + x, baseY + y, baseZ + z, palId});
-                }
-            }
+        // Zero-GC direct streaming paste in YZX order (floors before walls/lanterns) — zero long[] heap allocations!
+        final int baseX = originX + schem.offsetX();
+        final int baseY = originY + schem.offsetY();
+        final int baseZ = originZ + schem.offsetZ();
+        final int w = schem.width(), h = schem.height(), l = schem.length();
+        final int wl = w * l;
+        final int[] blocks = schem.blocks();
+        final int total = blocks.length;
+        final boolean[] isAirPalette = new boolean[resolvedPalette.length];
+        for (int i = 0; i < resolvedPalette.length; i++) {
+            isAirPalette[i] = resolvedPalette[i] == null || resolvedPalette[i].getMaterial().isAir();
         }
 
         final int batch = Math.max(500, blocksPerTick);
-        final int maxScanPerTick = batch * 8;
+        final int maxScanPerTick = batch * 12;
         final int[] cursor = {0};
         final BukkitTask[] holder = new BukkitTask[1];
 
         holder[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             int placed = 0;
             int scanned = 0;
-            while (cursor[0] < ops.size() && placed < batch && scanned < maxScanPerTick) {
-                long[] op = ops.get(cursor[0]++);
+            while (cursor[0] < total && placed < batch && scanned < maxScanPerTick) {
+                int idx = cursor[0]++;
                 scanned++;
-                BlockData bd = resolvedPalette[(int) op[3]];
+                int palId = blocks[idx];
+                if (palId < 0 || palId >= resolvedPalette.length) continue;
+                BlockData bd = resolvedPalette[palId];
                 if (bd == null) continue;
-                var block = world.getBlockAt((int) op[0], (int) op[1], (int) op[2]);
+                boolean placingAir = isAirPalette[palId];
+                if (skipAir && placingAir) continue;
+
+                int y = idx / wl;
+                int rem = idx - (y * wl);
+                int z = rem / w;
+                int x = rem - (z * w);
+                var block = world.getBlockAt(baseX + x, baseY + y, baseZ + z);
                 // Turbo void optimization: never waste tick budget setting air over existing air!
-                if (bd.getMaterial().isAir() && block.getType().isAir()) continue;
+                if (placingAir && block.getType().isAir()) continue;
                 block.setBlockData(bd, false);
                 placed++;
             }
-            if (cursor[0] >= ops.size()) {
+            if (cursor[0] >= total) {
                 if (holder[0] != null) holder[0].cancel();
                 if (onComplete != null) onComplete.run();
             }
