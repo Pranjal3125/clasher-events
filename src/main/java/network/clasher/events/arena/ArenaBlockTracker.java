@@ -16,7 +16,8 @@ import java.util.Map;
 /**
  * Lightweight, zero-lag block-change recorder and tick-batched rollback engine for
  * destructible PvP modes (Build UHC, Crystal PvP, TNT/liquid placement).
- * Preserves the FIRST original pre-match state per coordinate so repeated edits restore cleanly.
+ * Preserves the FIRST original pre-match state per coordinate so repeated edits restore cleanly,
+ * and flushes any in-flight batched rollback before starting a new match on the same tracker.
  */
 public final class ArenaBlockTracker {
     public record BlockPos(int x, int y, int z) {}
@@ -26,7 +27,14 @@ public final class ArenaBlockTracker {
     private Arena activeArena;
     private boolean tracking;
 
+    private BukkitTask pendingRollbackTask;
+    private String pendingRollbackWorld;
+    private List<Map.Entry<BlockPos, BlockData>> pendingRollbackEntries;
+    private int pendingRollbackCursor;
+    private Runnable pendingRollbackComplete;
+
     public void startTracking(String worldName, Arena arena) {
+        flushPendingRollback();
         this.originalStates.clear();
         this.activeWorldName = worldName;
         this.activeArena = arena;
@@ -66,6 +74,7 @@ public final class ArenaBlockTracker {
      * Restores all recorded block edits in smooth tick-batched chunks (20 TPS safe).
      */
     public void rollbackBatched(JavaPlugin plugin, int blocksPerTick, Runnable onComplete) {
+        flushPendingRollback();
         String worldName = this.activeWorldName;
         Map<BlockPos, BlockData> toRestore = snapshotAndClear();
         this.activeArena = null;
@@ -85,20 +94,26 @@ public final class ArenaBlockTracker {
         java.util.Collections.reverse(entries);
 
         int batch = Math.max(100, blocksPerTick);
-        int[] cursor = {0};
-        BukkitTask[] holder = new BukkitTask[1];
+        this.pendingRollbackWorld = worldName;
+        this.pendingRollbackEntries = entries;
+        this.pendingRollbackCursor = 0;
+        this.pendingRollbackComplete = onComplete;
 
-        holder[0] = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            int end = Math.min(entries.size(), cursor[0] + batch);
-            for (int i = cursor[0]; i < end; i++) {
-                Map.Entry<BlockPos, BlockData> e = entries.get(i);
-                BlockPos p = e.getKey();
-                world.getBlockAt(p.x(), p.y(), p.z()).setBlockData(e.getValue(), false);
+        this.pendingRollbackTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
+            World liveWorld = Bukkit.getWorld(pendingRollbackWorld);
+            if (liveWorld == null || pendingRollbackEntries == null) {
+                finishPendingRollback(true);
+                return;
             }
-            cursor[0] = end;
-            if (cursor[0] >= entries.size()) {
-                if (holder[0] != null) holder[0].cancel();
-                if (onComplete != null) onComplete.run();
+            int end = Math.min(pendingRollbackEntries.size(), pendingRollbackCursor + batch);
+            for (int i = pendingRollbackCursor; i < end; i++) {
+                Map.Entry<BlockPos, BlockData> e = pendingRollbackEntries.get(i);
+                BlockPos p = e.getKey();
+                liveWorld.getBlockAt(p.x(), p.y(), p.z()).setBlockData(e.getValue(), false);
+            }
+            pendingRollbackCursor = end;
+            if (pendingRollbackCursor >= pendingRollbackEntries.size()) {
+                finishPendingRollback(true);
             }
         }, 1L, 1L);
     }
@@ -107,15 +122,46 @@ public final class ArenaBlockTracker {
      * Immediate synchronous rollback (used during server shutdown when scheduler tasks cannot run).
      */
     public void rollbackImmediate() {
+        flushPendingRollback();
         String worldName = this.activeWorldName;
         Map<BlockPos, BlockData> toRestore = snapshotAndClear();
         this.activeArena = null;
         if (toRestore.isEmpty() || worldName == null) return;
         World world = Bukkit.getWorld(worldName);
         if (world == null) return;
-        for (Map.Entry<BlockPos, BlockData> e : toRestore.entrySet()) {
+        List<Map.Entry<BlockPos, BlockData>> entries = new ArrayList<>(toRestore.entrySet());
+        java.util.Collections.reverse(entries);
+        for (Map.Entry<BlockPos, BlockData> e : entries) {
             BlockPos p = e.getKey();
             world.getBlockAt(p.x(), p.y(), p.z()).setBlockData(e.getValue(), false);
+        }
+    }
+
+    private void flushPendingRollback() {
+        if (pendingRollbackTask == null && pendingRollbackEntries == null) return;
+        World world = pendingRollbackWorld == null ? null : Bukkit.getWorld(pendingRollbackWorld);
+        if (world != null && pendingRollbackEntries != null) {
+            for (int i = pendingRollbackCursor; i < pendingRollbackEntries.size(); i++) {
+                Map.Entry<BlockPos, BlockData> e = pendingRollbackEntries.get(i);
+                BlockPos p = e.getKey();
+                world.getBlockAt(p.x(), p.y(), p.z()).setBlockData(e.getValue(), false);
+            }
+        }
+        finishPendingRollback(true);
+    }
+
+    private void finishPendingRollback(boolean invokeCallback) {
+        if (pendingRollbackTask != null) {
+            pendingRollbackTask.cancel();
+            pendingRollbackTask = null;
+        }
+        Runnable callback = pendingRollbackComplete;
+        pendingRollbackWorld = null;
+        pendingRollbackEntries = null;
+        pendingRollbackCursor = 0;
+        pendingRollbackComplete = null;
+        if (invokeCallback && callback != null) {
+            callback.run();
         }
     }
 }

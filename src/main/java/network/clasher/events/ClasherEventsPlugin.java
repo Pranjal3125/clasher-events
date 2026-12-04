@@ -10,6 +10,7 @@ import network.clasher.events.hud.HologramManager;
 import network.clasher.events.hud.LobbyNpcManager;
 import network.clasher.events.kit.KitManager;
 import network.clasher.events.match.CasualDuelManager;
+import network.clasher.events.match.CombatAttribution;
 import network.clasher.events.match.CombatBorders;
 import network.clasher.events.match.EventManager;
 import network.clasher.events.match.WarmupFfaManager;
@@ -92,14 +93,19 @@ public final class ClasherEventsPlugin extends JavaPlugin {
         this.holograms = new HologramManager(this, arenaManager, dataStore);
         DiscordWebhookNotifier discord = new DiscordWebhookNotifier(this);
 
-        CombatBorders borders = new CombatBorders();
+        CombatBorders borders = new CombatBorders(this);
+        CombatAttribution attribution = new CombatAttribution();
         Bukkit.getPluginManager().registerEvents(borders, this);
+        Bukkit.getPluginManager().registerEvents(attribution, this);
         Bukkit.getScheduler().runTaskTimer(this, borders::tick, 1L, 1L);
         this.eventManager = new EventManager(this, arenaManager, kitManager, dataStore, blockTracker, hud, discord, borders);
+        eventManager.setCombatAttribution(attribution);
         eventManager.setHolograms(holograms);
         this.casualDuels = new CasualDuelManager(this, arenaManager, kitManager, dataStore, eventManager, hud, borders);
+        casualDuels.setCombatAttribution(attribution);
         eventManager.setCasualDuels(casualDuels);
         this.warmupFfa = new WarmupFfaManager(this, arenaManager, kitManager, dataStore, eventManager, hud, borders);
+        warmupFfa.setCombatAttribution(attribution);
         eventManager.setWarmupFfa(warmupFfa);
         casualDuels.setWarmupFfa(warmupFfa);
         warmupFfa.setCasualDuels(casualDuels);

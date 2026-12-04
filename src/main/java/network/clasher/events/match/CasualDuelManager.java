@@ -146,6 +146,7 @@ public final class CasualDuelManager implements Listener {
 
     private final JavaPlugin plugin;
     private final CombatBorders borders;
+    private CombatAttribution combatAttribution = new CombatAttribution();
     private final ArenaManager arenas;
     private final KitManager kits;
     private final DataStore data;
@@ -183,6 +184,12 @@ public final class CasualDuelManager implements Listener {
 
     public void setWarmupFfa(WarmupFfaManager warmupFfa) {
         this.warmupFfa = warmupFfa;
+    }
+
+    public void setCombatAttribution(CombatAttribution combatAttribution) {
+        if (combatAttribution != null) {
+            this.combatAttribution = combatAttribution;
+        }
     }
 
     public PartyManager parties() { return parties; }
@@ -893,20 +900,6 @@ public final class CasualDuelManager implements Listener {
                     } else if (duel.suddenDeathActive) {
                         long sdElapsed = (now - duel.suddenDeathStartedMs) / 1000L;
                         sdRemain = (int) Math.max(0L, sdTiebreakSec - sdElapsed);
-                        // Real Sudden Death border damage!
-                        if (arena != null) {
-                            for (UUID id : duel.allPlayers()) {
-                                if (!duel.aliveA.contains(id) && !duel.aliveB.contains(id)) continue;
-                                Player p = Bukkit.getPlayer(id);
-                                if (p == null || !p.isOnline() || p.isDead()) continue;
-                                Location loc = p.getLocation();
-                                double out = duel.border.distanceOutside(loc.getX(), loc.getZ());
-                                if (out > 0.0) {
-                                    p.damage(2.5);
-                                    p.sendActionBar(FormatUtil.mm("<red><bold>⚡ SUDDEN DEATH BORDER! Move to center!</bold></red>"));
-                                }
-                            }
-                        }
                         if (sdElapsed >= sdTiebreakSec) {
                             double dmgA = duel.sideDamage(duel.sideA);
                             double dmgB = duel.sideDamage(duel.sideB);
@@ -914,6 +907,28 @@ public final class CasualDuelManager implements Listener {
                             endDuelInternal(duel, winSide, "<gold><bold>⚡ SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>Highest Damage Dealt wins ("
                                     + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>", false);
                             continue;
+                        }
+                    }
+                }
+
+                // Enforce real combat border damage for ALL active non-grace duels (not only Sudden Death!)
+                if (!duel.graceActive && arena != null && duel.border != null) {
+                    double baseDmg = duel.suddenDeathActive
+                            ? 2.5
+                            : Math.max(0.5, plugin.getConfig().getDouble("world-border.damage-per-second", 2.0));
+                    for (UUID id : duel.allPlayers()) {
+                        if (!duel.aliveA.contains(id) && !duel.aliveB.contains(id)) continue;
+                        Player p = Bukkit.getPlayer(id);
+                        if (p == null || !p.isOnline() || p.isDead()) continue;
+                        if (!p.getWorld().getName().equalsIgnoreCase(arenas.sharedWorldName())) continue;
+                        Location loc = p.getLocation();
+                        double out = duel.border.distanceOutside(loc.getX(), loc.getZ());
+                        if (out > 0.0) {
+                            double dmg = baseDmg + Math.min(4.0, out * 0.25);
+                            p.damage(dmg);
+                            p.sendActionBar(FormatUtil.mm(duel.suddenDeathActive
+                                    ? "<red><bold>⚡ SUDDEN DEATH BORDER! Move to center!</bold></red>"
+                                    : "<red><bold>⚠ OUTSIDE BORDER! Move back inside the arena!</bold></red>"));
                         }
                     }
                 }
@@ -961,6 +976,9 @@ public final class CasualDuelManager implements Listener {
             duel.graceTask.cancel();
             duel.graceTask = null;
         }
+        if (duel.border != null) {
+            borders.stop(duel.border);
+        }
         activeByArena.remove(duel.arenaId);
         Set<UUID> all = duel.allPlayers();
         for (UUID id : all) activeByPlayer.remove(id);
@@ -985,7 +1003,7 @@ public final class CasualDuelManager implements Listener {
 
         // Send crisp Post-Duel Recap + Clickable [Inspect Inv] + [Rematch] + [Queue Again] bar!
         String kitLabel = EventMode.fromInput(duel.kitId).map(EventMode::displayName).orElse(duel.kitId);
-        if (winningSide == 1 || winningSide == 2) {
+        if ((winningSide == 1 || winningSide == 2) && !duel.sideA.isEmpty() && !duel.sideB.isEmpty()) {
             Set<UUID> winIds = winningSide == 1 ? duel.sideA : duel.sideB;
             Set<UUID> loseIds = winningSide == 1 ? duel.sideB : duel.sideA;
             UUID repWin = winIds.iterator().next();
@@ -1115,10 +1133,9 @@ public final class CasualDuelManager implements Listener {
         if (!(event.getEntity() instanceof Player victim)) return;
         ActiveDuel duel = activeByPlayer.get(victim.getUniqueId());
         if (duel == null) return;
-        Player attacker = null;
-        if (event.getDamager() instanceof Player p) attacker = p;
-        else if (event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player p) attacker = p;
-        if (attacker != null && duel.sameSide(attacker.getUniqueId(), victim.getUniqueId())) {
+        Player attacker = combatAttribution.resolveAttacker(event.getDamager());
+        if (attacker != null && !attacker.getUniqueId().equals(victim.getUniqueId())
+                && duel.sameSide(attacker.getUniqueId(), victim.getUniqueId())) {
             event.setCancelled(true);
         }
     }
@@ -1128,18 +1145,14 @@ public final class CasualDuelManager implements Listener {
         if (!(event.getEntity() instanceof Player victim)) return;
         ActiveDuel duel = activeByPlayer.get(victim.getUniqueId());
         if (duel == null) return;
-        Player attacker = null;
-        boolean melee = false;
-        if (event.getDamager() instanceof Player p) {
-            attacker = p;
-            melee = true;
-        } else if (event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player p) {
-            attacker = p;
-        }
-        if (attacker == null || !activeByPlayer.containsKey(attacker.getUniqueId())) return;
+        boolean melee = event.getDamager() instanceof Player;
+        Player attacker = combatAttribution.resolveAttacker(event.getDamager());
+        if (attacker == null || activeByPlayer.get(attacker.getUniqueId()) != duel) return;
 
         UUID aid = attacker.getUniqueId();
         UUID vid = victim.getUniqueId();
+        if (aid.equals(vid) || duel.sameSide(aid, vid)) return;
+
         duel.hitsLanded.merge(aid, 1, Integer::sum);
         duel.damageDealt.merge(aid, event.getFinalDamage(), Double::sum);
         if (melee && attacker.getFallDistance() > 0.0f && !attacker.isInsideVehicle() && !attacker.isSprinting()) {
@@ -1385,8 +1398,10 @@ public final class CasualDuelManager implements Listener {
         PlayerSnapshot pending = data.loadPersistedSnapshot(id);
         if (pending == null || events.isInEventSession(id)) return;
         if (warmupFfa != null && warmupFfa.isInFfa(id)) return;
-        Location lobby = events.lobbyLocation();
-        if (lobby != null) event.setRespawnLocation(lobby);
+        if (plugin.getConfig().getBoolean("dedicated-server-mode", true)) {
+            Location lobby = events.lobbyLocation();
+            if (lobby != null) event.setRespawnLocation(lobby);
+        }
         Bukkit.getScheduler().runTask(plugin, () -> {
             if (p.isOnline() && !events.isInEventSession(id) && (warmupFfa == null || !warmupFfa.isInFfa(id))) {
                 PlayerSnapshot fresh = data.loadPersistedSnapshot(id);
@@ -1407,6 +1422,7 @@ public final class CasualDuelManager implements Listener {
         parties.handleDisconnect(id);
         ActiveDuel duel = activeByPlayer.get(id);
         if (duel != null) {
+            borders.clear(event.getPlayer());
             duel.aliveA.remove(id);
             duel.aliveB.remove(id);
             checkSideWin(duel);

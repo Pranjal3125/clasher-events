@@ -51,6 +51,7 @@ public final class ArenaManager {
     private World configuredWorld;
     private final Map<String, Arena> arenas = new LinkedHashMap<>();
     private final Set<String> buildAllowedArenas = new java.util.HashSet<>();
+    private final Map<String, List<Runnable>> inFlightPastes = new java.util.HashMap<>();
     private final File pastedMarkerFile;
     private YamlConfiguration pastedMarkers;
 
@@ -287,7 +288,17 @@ public final class ArenaManager {
             return;
         }
         World world = getOrCreateSharedWorld(feedback);
-        if (world == null) return;
+        if (world == null) {
+            if (onReady != null) onReady.run();
+            return;
+        }
+
+        String pasteKey = "arena:" + arena.id().toLowerCase(Locale.ROOT);
+        List<Runnable> existingWaiters = inFlightPastes.get(pasteKey);
+        if (existingWaiters != null) {
+            if (onReady != null) existingWaiters.add(onReady);
+            return;
+        }
 
         boolean autoPaste = plugin.getConfig().getBoolean("arenas.auto-paste-on-first-use", true);
         if (!autoPaste || isStructureLocked(arena.id()) || isArenaFloorPresent(world, arena)) {
@@ -296,13 +307,30 @@ public final class ArenaManager {
             return;
         }
 
+        List<Runnable> waiters = new ArrayList<>();
+        if (onReady != null) waiters.add(onReady);
+        inFlightPastes.put(pasteKey, waiters);
+
         plugin.getLogger().info("Auto-pasting arena '" + arena.id() + "' from " + arena.schematic() + "...");
         if (feedback != null) {
             feedback.sendMessage(FormatUtil.mm("<yellow>Auto-pasting arena <gold>" + FormatUtil.escape(arena.displayName()) + "</gold> (zero-lag batched)...</yellow>"));
         }
-        pasteArenaAsync(feedback, arena.id(), false, () -> {
-            if (onReady != null) onReady.run();
-        });
+        boolean started = pasteArenaAsync(feedback, arena.id(), false, () -> drainPasteWaiters(pasteKey));
+        if (!started) {
+            drainPasteWaiters(pasteKey);
+        }
+    }
+
+    private void drainPasteWaiters(String pasteKey) {
+        List<Runnable> waiters = inFlightPastes.remove(pasteKey);
+        if (waiters == null) return;
+        for (Runnable r : waiters) {
+            try {
+                r.run();
+            } catch (Throwable ex) {
+                plugin.getLogger().warning("Post-paste callback error for " + pasteKey + ": " + ex.getMessage());
+            }
+        }
     }
 
     private boolean isArenaFloorPresent(World world, Arena arena) {
@@ -366,10 +394,12 @@ public final class ArenaManager {
                 });
             } catch (Exception ex) {
                 plugin.getLogger().severe("Schematic paste failed for " + id + ": " + ex.getMessage());
-                if (sender != null) {
-                    Bukkit.getScheduler().runTask(plugin, () ->
-                            sender.sendMessage(FormatUtil.mm("<red>Paste failed for " + FormatUtil.escape(id) + ": " + FormatUtil.escape(ex.getMessage()) + "</red>")));
-                }
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (sender != null) {
+                        sender.sendMessage(FormatUtil.mm("<red>Paste failed for " + FormatUtil.escape(id) + ": " + FormatUtil.escape(ex.getMessage()) + "</red>"));
+                    }
+                    if (onComplete != null) onComplete.run();
+                });
             }
         });
         return true;
@@ -494,37 +524,47 @@ public final class ArenaManager {
     }
 
     public void ensureLobbyReady(Runnable onReady) {
-        World world = getOrCreateSharedWorld(null);
-        if (world == null || isStructureLocked("lobby")) { if (onReady != null) onReady.run(); return; }
-        Material floor = world.getBlockAt(LOBBY_ORIGIN_X, LOBBY_ORIGIN_Y + 1, LOBBY_ORIGIN_Z).getType();
-        if (!floor.isAir()) {
-            if (onReady != null) onReady.run();
-            return;
-        }
-        pasteStructureAsync(null, "lobby.schem", "Grand Event Spawn Lobby", LOBBY_ORIGIN_X, LOBBY_ORIGIN_Y, LOBBY_ORIGIN_Z, onReady);
+        ensureStructureReady("lobby", "lobby.schem", "Grand Event Spawn Lobby",
+                LOBBY_ORIGIN_X, LOBBY_ORIGIN_Y, LOBBY_ORIGIN_Z,
+                LOBBY_ORIGIN_X, LOBBY_ORIGIN_Y + 1, LOBBY_ORIGIN_Z, onReady);
     }
 
     public void ensureWinnerPodiumReady(Runnable onReady) {
-        World world = getOrCreateSharedWorld(null);
-        if (world == null || isStructureLocked("winner-podium")) { if (onReady != null) onReady.run(); return; }
-        Material floor = world.getBlockAt(WINNER_ORIGIN_X, WINNER_ORIGIN_Y + 4, WINNER_ORIGIN_Z - 6).getType();
-        if (!floor.isAir()) {
-            if (onReady != null) onReady.run();
-            return;
-        }
-        pasteStructureAsync(null, "winner-podium.schem", "Champions Winner Podium", WINNER_ORIGIN_X, WINNER_ORIGIN_Y, WINNER_ORIGIN_Z, onReady);
+        ensureStructureReady("winner-podium", "winner-podium.schem", "Champions Winner Podium",
+                WINNER_ORIGIN_X, WINNER_ORIGIN_Y, WINNER_ORIGIN_Z,
+                WINNER_ORIGIN_X, WINNER_ORIGIN_Y + 4, WINNER_ORIGIN_Z - 6, onReady);
     }
 
     public void ensureTournamentLobbyReady(Runnable onReady) {
+        ensureStructureReady("tournament-lobby", "tournament-lobby.schem", "Grand Esports Tournament Hall",
+                TOURNAMENT_LOBBY_ORIGIN_X, TOURNAMENT_LOBBY_ORIGIN_Y, TOURNAMENT_LOBBY_ORIGIN_Z,
+                TOURNAMENT_LOBBY_ORIGIN_X, TOURNAMENT_LOBBY_ORIGIN_Y + 1, TOURNAMENT_LOBBY_ORIGIN_Z, onReady);
+    }
+
+    private void ensureStructureReady(
+            String structId, String schemFile, String displayName,
+            int ox, int oy, int oz, int checkX, int checkY, int checkZ, Runnable onReady
+    ) {
         World world = getOrCreateSharedWorld(null);
-        if (world == null || isStructureLocked("tournament-lobby")) { if (onReady != null) onReady.run(); return; }
-        Material floor = world.getBlockAt(TOURNAMENT_LOBBY_ORIGIN_X, TOURNAMENT_LOBBY_ORIGIN_Y + 1, TOURNAMENT_LOBBY_ORIGIN_Z).getType();
+        if (world == null || isStructureLocked(structId)) {
+            if (onReady != null) onReady.run();
+            return;
+        }
+        String pasteKey = "struct:" + structId;
+        List<Runnable> existingWaiters = inFlightPastes.get(pasteKey);
+        if (existingWaiters != null) {
+            if (onReady != null) existingWaiters.add(onReady);
+            return;
+        }
+        Material floor = world.getBlockAt(checkX, checkY, checkZ).getType();
         if (!floor.isAir()) {
             if (onReady != null) onReady.run();
             return;
         }
-        pasteStructureAsync(null, "tournament-lobby.schem", "Grand Esports Tournament Hall",
-                TOURNAMENT_LOBBY_ORIGIN_X, TOURNAMENT_LOBBY_ORIGIN_Y, TOURNAMENT_LOBBY_ORIGIN_Z, onReady);
+        List<Runnable> waiters = new ArrayList<>();
+        if (onReady != null) waiters.add(onReady);
+        inFlightPastes.put(pasteKey, waiters);
+        pasteStructureAsync(null, schemFile, displayName, ox, oy, oz, () -> drainPasteWaiters(pasteKey));
     }
 
     /**

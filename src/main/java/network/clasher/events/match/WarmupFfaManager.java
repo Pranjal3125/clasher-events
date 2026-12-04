@@ -45,6 +45,7 @@ import org.bukkit.plugin.java.JavaPlugin;
 import org.bukkit.scheduler.BukkitTask;
 
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.EnumSet;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -88,6 +89,7 @@ public final class WarmupFfaManager implements Listener {
 
     private final JavaPlugin plugin;
     private final CombatBorders borders;
+    private CombatAttribution combatAttribution = new CombatAttribution();
     private final ArenaManager arenas;
     private final KitManager kits;
     private final DataStore data;
@@ -96,6 +98,7 @@ public final class WarmupFfaManager implements Listener {
     private CasualDuelManager casualDuels;
     private final Random random = new Random();
 
+    private final Map<PitType, CombatBorders.Boundary> pitBorders = new EnumMap<>(PitType.class);
     private final Map<UUID, PitType> fighterPit = new LinkedHashMap<>();
     private final Map<UUID, PlayerSnapshot> snapshots = new HashMap<>();
     private final Map<UUID, Integer> streaks = new HashMap<>();
@@ -130,6 +133,12 @@ public final class WarmupFfaManager implements Listener {
 
     public void setCasualDuels(CasualDuelManager casualDuels) {
         this.casualDuels = casualDuels;
+    }
+
+    public void setCombatAttribution(CombatAttribution combatAttribution) {
+        if (combatAttribution != null) {
+            this.combatAttribution = combatAttribution;
+        }
     }
 
     public boolean isEnabled() {
@@ -285,7 +294,7 @@ public final class WarmupFfaManager implements Listener {
 
         crystalResetting = true;
         int restored = crystalTracker.trackedCount();
-        int blocksPerTick = Math.max(500, plugin.getConfig().getInt("rollback-blocks-per-tick", 2500));
+        int blocksPerTick = Math.max(300, plugin.getConfig().getInt("arenas.rollback-blocks-per-tick", 500));
 
         // Lift fighters safely onto surface wave1 spawns BEFORE blocks restore so nobody suffocates!
         liftCrystalFightersToSurface(cArena);
@@ -361,6 +370,22 @@ public final class WarmupFfaManager implements Listener {
     private void startAutoResetLoop() {
         autoResetTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
             if (isOfficialEventBlocking()) return;
+            // Enforce real Warmup FFA border damage so nobody can camp outside their pit boundary!
+            if (!fighterPit.isEmpty()) {
+                double baseDmg = Math.max(0.5, plugin.getConfig().getDouble("world-border.damage-per-second", 2.0));
+                for (UUID fid : new ArrayList<>(fighterPit.keySet())) {
+                    Player fp = Bukkit.getPlayer(fid);
+                    if (fp == null || !fp.isOnline() || fp.isDead()) continue;
+                    if (!fp.getWorld().getName().equalsIgnoreCase(arenas.sharedWorldName())) continue;
+                    CombatBorders.Boundary b = borders.of(fid);
+                    if (b == null) continue;
+                    double out = b.distanceOutside(fp.getLocation().getX(), fp.getLocation().getZ());
+                    if (out > 0.0) {
+                        fp.damage(baseDmg + Math.min(4.0, out * 0.25));
+                        fp.sendActionBar(FormatUtil.mm("<red><bold>⚠ OUTSIDE FFA BORDER! Move back inside!</bold></red>"));
+                    }
+                }
+            }
             // Lightweight 20-second junk entity sweeper (dropped items, XP orbs, stuck arrows) for 20 TPS FFA pits!
             if (++entitySweepCounter >= 20) {
                 entitySweepCounter = 0;
@@ -405,10 +430,11 @@ public final class WarmupFfaManager implements Listener {
         }
         streaks.clear();
         lastDamager.clear();
+        pitBorders.clear();
         String cArenaId = arenaId(PitType.CRYSTAL);
         arenas.setArenaBuildAllowed(cArenaId, false);
         if (crystalTracker.isTracking() || crystalTracker.trackedCount() > 0) {
-            int blocksPerTick = Math.max(500, plugin.getConfig().getInt("rollback-blocks-per-tick", 2500));
+            int blocksPerTick = Math.max(300, plugin.getConfig().getInt("arenas.rollback-blocks-per-tick", 500));
             crystalTracker.rollbackBatched(plugin, blocksPerTick, () -> arenas.clearArenaEntities(cArenaId));
         }
         arenas.clearArenaEntities(arenaId(PitType.SWORD));
@@ -432,6 +458,19 @@ public final class WarmupFfaManager implements Listener {
         crystalTracker.rollbackImmediate();
     }
 
+    private CombatBorders.Boundary pitBorderFor(PitType type, Arena arena) {
+        double diameter = Math.max(16.0, arena.playableRadius() * 2.0);
+        CombatBorders.Boundary existing = pitBorders.get(type);
+        if (existing != null
+                && existing.arena.id().equalsIgnoreCase(arena.id())
+                && Math.abs(existing.size() - diameter) < 0.01) {
+            return existing;
+        }
+        CombatBorders.Boundary created = borders.create(arena, arenas.sharedWorldName(), diameter);
+        pitBorders.put(type, created);
+        return created;
+    }
+
     private void spawnIntoPit(Player p, Arena arena, PitType type) {
         List<Location> pts = arenas.spawns(arena, "wave1");
         if (pts.isEmpty()) pts = arenas.spawns(arena, "final");
@@ -439,7 +478,7 @@ public final class WarmupFfaManager implements Listener {
             p.setFallDistance(0f);
             p.teleport(pts.get(random.nextInt(pts.size())));
         }
-        borders.show(p, borders.create(arena, arenas.sharedWorldName(), arena.playableRadius() * 2));
+        borders.show(p, pitBorderFor(type, arena));
         p.setGameMode(GameMode.SURVIVAL);
         AttributeInstance attr = p.getAttribute(Attribute.MAX_HEALTH);
         p.setHealth(attr != null ? attr.getValue() : 20.0);
@@ -459,10 +498,9 @@ public final class WarmupFfaManager implements Listener {
         if (!(event.getEntity() instanceof Player victim)) return;
         PitType vPit = fighterPit.get(victim.getUniqueId());
         if (vPit == null) return;
-        Player attacker = null;
-        if (event.getDamager() instanceof Player p) attacker = p;
-        else if (event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player p) attacker = p;
-        if (attacker == null || fighterPit.get(attacker.getUniqueId()) != vPit) return;
+        Player attacker = combatAttribution.resolveAttacker(event.getDamager());
+        if (attacker == null || attacker.getUniqueId().equals(victim.getUniqueId())
+                || fighterPit.get(attacker.getUniqueId()) != vPit) return;
         lastDamager.put(victim.getUniqueId(), attacker.getUniqueId());
         AttributeInstance attr = victim.getAttribute(Attribute.MAX_HEALTH);
         double maxHp = attr != null ? attr.getValue() : 20.0;
@@ -484,6 +522,9 @@ public final class WarmupFfaManager implements Listener {
         streaks.put(vid, 0);
 
         UUID killerId = lastDamager.remove(vid);
+        if (killerId == null && victim.getKiller() != null && !victim.getKiller().getUniqueId().equals(vid)) {
+            killerId = victim.getKiller().getUniqueId();
+        }
         if (killerId != null && !killerId.equals(vid) && fighterPit.get(killerId) == pit) {
             Player killer = Bukkit.getPlayer(killerId);
             if (killer != null && killer.isOnline() && !killer.isDead()) {
@@ -543,7 +584,13 @@ public final class WarmupFfaManager implements Listener {
         if (arena == null) return;
         if (!arena.isInsideCombatBounds(to.getX(), to.getY(), to.getZ())) {
             if (to.getY() < arena.pasteY() - 1.0) {
-                spawnIntoPit(p, arena, pit);
+                List<Location> pts = arenas.spawns(arena, "wave1");
+                if (pts.isEmpty()) pts = arenas.spawns(arena, "final");
+                if (!pts.isEmpty()) {
+                    p.setFallDistance(0f);
+                    p.teleport(pts.get(random.nextInt(pts.size())));
+                    borders.show(p, pitBorderFor(pit, arena));
+                }
             } else {
                 double dx = to.getX() - arena.centerX();
                 double dz = to.getZ() - arena.centerZ();

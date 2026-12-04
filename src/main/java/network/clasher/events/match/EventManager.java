@@ -113,6 +113,7 @@ public final class EventManager implements Listener {
 
     private final JavaPlugin plugin;
     private final CombatBorders borders;
+    private CombatAttribution combatAttribution = new CombatAttribution();
     private final ArenaManager arenaManager;
     private final KitManager kitManager;
     private final DataStore data;
@@ -134,7 +135,11 @@ public final class EventManager implements Listener {
         final TournamentSquadManager.TournamentTeam teamB;
         final Set<UUID> aliveA = new LinkedHashSet<>();
         final Set<UUID> aliveB = new LinkedHashSet<>();
+        final Map<UUID, Double> matchDamage = new HashMap<>();
         final ArenaBlockTracker tracker = new ArenaBlockTracker();
+        long startedAtMs;
+        boolean suddenDeathActive;
+        long suddenDeathStartedMs;
         boolean finished;
         CombatBorders.Boundary border;
 
@@ -191,8 +196,10 @@ public final class EventManager implements Listener {
     private EventMode eventMode = EventMode.NETHPOT;
     private boolean eventOpen;
     private boolean eventRunning;
+    private boolean startingArena;
     private boolean celebrating;
     private boolean paused;
+    private long pausedAtMs;
     private boolean gracePeriodActive;
     private String phase = "idle";
     private int countdownRemaining;
@@ -270,6 +277,12 @@ public final class EventManager implements Listener {
         return warmupFfa;
     }
 
+    public void setCombatAttribution(CombatAttribution combatAttribution) {
+        if (combatAttribution != null) {
+            this.combatAttribution = combatAttribution;
+        }
+    }
+
     public Set<EventModifier> activeModifiers() {
         return Collections.unmodifiableSet(activeModifiers);
     }
@@ -336,12 +349,20 @@ public final class EventManager implements Listener {
     }
 
     private void applyModifiersToFighter(Player p) {
+        applyModifiersToFighter(p, true);
+    }
+
+    private void applyModifiersToFighter(Player p, boolean healToFull) {
         if (p == null) return;
         AttributeInstance maxHp = p.getAttribute(Attribute.MAX_HEALTH);
         if (maxHp != null) {
             double target = hasModifier(EventModifier.DOUBLE_HP) ? 40.0 : 20.0;
             maxHp.setBaseValue(target);
-            p.setHealth(target);
+            if (healToFull) {
+                p.setHealth(target);
+            } else if (!p.isDead() && p.getHealth() > target) {
+                p.setHealth(target);
+            }
         }
         if (hasModifier(EventModifier.LOW_GRAVITY)) {
             p.addPotionEffect(new PotionEffect(PotionEffectType.JUMP_BOOST, 20 * 600, 2, false, false, true));
@@ -609,7 +630,33 @@ public final class EventManager implements Listener {
     public DataStore data() { return data; }
 
     public void setPaused(boolean paused) {
+        if (this.paused == paused) return;
         this.paused = paused;
+        if (paused) {
+            pausedAtMs = System.currentTimeMillis();
+            if (activeBorder != null) borders.setPaused(activeBorder, true);
+            for (ParallelMatch pm : activeParallelMatches) {
+                if (pm.border != null) borders.setPaused(pm.border, true);
+            }
+        } else {
+            long pausedFor = pausedAtMs > 0L ? Math.max(0L, System.currentTimeMillis() - pausedAtMs) : 0L;
+            pausedAtMs = 0L;
+            if (pausedFor > 0L) {
+                if (tournamentMatchStartedAtMs > 0L) tournamentMatchStartedAtMs += pausedFor;
+                if (tournamentSdStartedMs > 0L) tournamentSdStartedMs += pausedFor;
+                for (ParallelMatch pm : activeParallelMatches) {
+                    if (pm.startedAtMs > 0L) pm.startedAtMs += pausedFor;
+                    if (pm.suddenDeathStartedMs > 0L) pm.suddenDeathStartedMs += pausedFor;
+                }
+                for (UUID id : new ArrayList<>(lastMovementAt.keySet())) {
+                    lastMovementAt.computeIfPresent(id, (k, v) -> v + pausedFor);
+                }
+            }
+            if (activeBorder != null) borders.setPaused(activeBorder, false);
+            for (ParallelMatch pm : activeParallelMatches) {
+                if (pm.border != null) borders.setPaused(pm.border, false);
+            }
+        }
     }
 
     // -------------------------------------------------------------------------
@@ -1117,7 +1164,7 @@ public final class EventManager implements Listener {
     }
 
     public void startEvent() {
-        if (!eventOpen) return;
+        if (!eventOpen || startingArena) return;
         if (eventMode == EventMode.TOURNAMENT) {
             startTournament();
             return;
@@ -1143,60 +1190,86 @@ public final class EventManager implements Listener {
         }
 
         cancelCountdown();
-        eventOpen = false;
-        eventRunning = true;
-        paused = false;
-        matchStartedAt = System.currentTimeMillis();
-        alive.clear();
-        spectators.clear();
-        for (UUID id : participants) {
-            if (Bukkit.getPlayer(id) != null) alive.add(id);
-        }
-        initialFighters = alive.size();
-        if (initialFighters == 0) {
-            stopEvent("No online participants");
-            return;
-        }
-
-        String startingPhase = initialFighters == 2 ? "final" : "wave1";
-        List<Location> points = arenaManager.spawns(arena, startingPhase);
-        if (points.isEmpty()) {
-            stopEvent("No " + startingPhase + " spawn points configured for " + selectedArena);
-            return;
-        }
-        phase = startingPhase;
-        blockTracker.startTracking(arenaManager.sharedWorldName(), arena);
-        arenaManager.setArenaBuildAllowed(selectedArena, isDestructibleCurrentMatch());
-
-        int index = 0;
-        for (UUID id : new ArrayList<>(alive)) {
-            Player fighter = Bukkit.getPlayer(id);
-            if (fighter == null) continue;
-            snapshotIfNeeded(fighter);
-            if (isDestructibleCurrentMatch()) {
-                arenaManager.addArenaBuilder(selectedArena, id);
+        startingArena = true;
+        arenaManager.ensureArenaReady(selectedArena, null, () -> {
+            startingArena = false;
+            if (!eventOpen) return;
+            Arena readyArena = arenaManager.get(selectedArena);
+            if (readyArena == null) {
+                stopEvent("Arena config missing: " + selectedArena);
+                return;
             }
-            fighter.setGameMode(GameMode.SURVIVAL);
-            exitProSpectatorMode(fighter);
-            resetVitals(fighter);
-            fighter.teleport(points.get(index++ % points.size()));
-            lastMovementAt.put(id, System.currentTimeMillis());
-            removeRulesBooks(fighter);
-            if (!kitDelivered.contains(id)) {
-                giveKitWithPlayerLayout(fighter, selectedKit);
-                kitDelivered.add(id);
+            if (eventMode == EventMode.DUEL && participants.size() != 2) {
+                broadcast("<red>A 1v1 Duel requires exactly 2 registered players. Current: " + participants.size() + "</red>");
+                stopEvent("Not enough players for duel");
+                return;
             }
-            applyModifiersToFighter(fighter);
-        }
-        if (eventMode == EventMode.TEAM_WARS) assignTeams();
-        applyPhaseBorder(phase);
-        if (phase.equals("final")) applyFinalDuelGlowIfEnabled();
-        startGracePeriod(alive, arena.displayName());
-        refreshHologramsSafe();
-        broadcast("<green>" + FormatUtil.escape(arena.displayName()) + " has started!</green> <yellow>Fighters: " + alive.size() + "</yellow>");
+            if (eventMode == EventMode.TEAM_WARS && participants.size() < 2) {
+                broadcast("<red>Team Wars requires at least 2 registered players.</red>");
+                stopEvent("Not enough players for Team Wars");
+                return;
+            }
 
-        if (eventMode == EventMode.TEAM_WARS) checkTeamWinner();
-        else advancePhaseIfNeeded();
+            eventOpen = false;
+            eventRunning = true;
+            paused = false;
+            pausedAtMs = 0L;
+            matchStartedAt = System.currentTimeMillis();
+            alive.clear();
+            spectators.clear();
+            for (UUID id : participants) {
+                if (Bukkit.getPlayer(id) != null) alive.add(id);
+            }
+            initialFighters = alive.size();
+            if (initialFighters == 0) {
+                stopEvent("No online participants");
+                return;
+            }
+
+            String startingPhase = initialFighters == 2 ? "final" : "wave1";
+            List<Location> points = arenaManager.spawns(readyArena, startingPhase);
+            if (points.isEmpty()) {
+                stopEvent("No " + startingPhase + " spawn points configured for " + selectedArena);
+                return;
+            }
+            phase = startingPhase;
+            blockTracker.startTracking(arenaManager.sharedWorldName(), readyArena);
+            arenaManager.setArenaBuildAllowed(selectedArena, isDestructibleCurrentMatch());
+
+            int index = 0;
+            for (UUID id : new ArrayList<>(alive)) {
+                Player fighter = Bukkit.getPlayer(id);
+                if (fighter == null) continue;
+                snapshotIfNeeded(fighter);
+                if (isDestructibleCurrentMatch()) {
+                    arenaManager.addArenaBuilder(selectedArena, id);
+                }
+                fighter.setGameMode(GameMode.SURVIVAL);
+                exitProSpectatorMode(fighter);
+                resetVitals(fighter);
+                fighter.teleport(points.get(index++ % points.size()));
+                lastMovementAt.put(id, System.currentTimeMillis());
+                removeRulesBooks(fighter);
+                if (!kitDelivered.contains(id)) {
+                    giveKitWithPlayerLayout(fighter, selectedKit);
+                    kitDelivered.add(id);
+                }
+                applyModifiersToFighter(fighter);
+            }
+            if (eventMode == EventMode.TEAM_WARS) assignTeams();
+            if (activeBorder != null) {
+                borders.stop(activeBorder);
+                activeBorder = null;
+            }
+            applyPhaseBorder(phase);
+            if (phase.equals("final")) applyFinalDuelGlowIfEnabled();
+            startGracePeriod(alive, readyArena.displayName());
+            refreshHologramsSafe();
+            broadcast("<green>" + FormatUtil.escape(readyArena.displayName()) + " has started!</green> <yellow>Fighters: " + alive.size() + "</yellow>");
+
+            if (eventMode == EventMode.TEAM_WARS) checkTeamWinner();
+            else advancePhaseIfNeeded();
+        });
     }
 
     public void stopEvent(String reason) {
@@ -1208,13 +1281,22 @@ public final class EventManager implements Listener {
         cancelKitVote();
         cancelCelebration();
         cancelGrace();
+        startingArena = false;
+        pausedAtMs = 0L;
         if (!eventOpen && !eventRunning && !celebrating && participants.isEmpty() && snapshots.isEmpty()) return;
 
-        activeBorder = null;
+        if (activeBorder != null) {
+            borders.stop(activeBorder);
+            activeBorder = null;
+        }
         String arenaToClean = selectedArena;
         // Roll back any active parallel early-round arenas cleanly too
         for (ParallelMatch pm : new ArrayList<>(activeParallelMatches)) {
             pm.finished = true;
+            if (pm.border != null) {
+                borders.stop(pm.border);
+                pm.border = null;
+            }
             arenaManager.setArenaBuildAllowed(pm.arenaId, false);
             if (immediateShutdown) pm.tracker.rollbackImmediate();
             else pm.tracker.rollbackBatched(plugin, Math.max(100, plugin.getConfig().getInt("arenas.rollback-blocks-per-tick", 300)),
@@ -1227,6 +1309,9 @@ public final class EventManager implements Listener {
         tournamentSuddenDeathActive = false;
         tournamentMatchDamage.clear();
 
+        for (UUID id : eventViewers()) {
+            borders.clear(id);
+        }
         restoreAllPlayers();
         hud.clearAll();
         arenaManager.setArenaBuildAllowed(arenaToClean, false);
@@ -1277,6 +1362,7 @@ public final class EventManager implements Listener {
         lastCombatAt.clear();
         lastMovementAt.clear();
         lastBoundaryWarnAt.clear();
+        matchKills.clear();
         matchDamageDealt.clear();
         eliminationOrder.clear();
         afkWarned.clear();
@@ -1383,7 +1469,9 @@ public final class EventManager implements Listener {
                     player.setFallDistance(0f);
                     player.teleport(waitLoc);
                 }
-                giveLobbyHotbar(player);
+                if (!kitDelivered.contains(player.getUniqueId())) {
+                    giveLobbyHotbar(player);
+                }
             }
         };
         if (eventMode == EventMode.TOURNAMENT) {
@@ -1488,6 +1576,8 @@ public final class EventManager implements Listener {
             return;
         }
 
+        if (casualDuels != null) casualDuels.leaveQueueSilent(id);
+        if (warmupFfa != null && warmupFfa.isInFfa(id)) warmupFfa.leaveFfa(target, false);
         snapshotIfNeeded(target);
         participants.add(id);
         alive.add(id);
@@ -1712,6 +1802,8 @@ public final class EventManager implements Listener {
         if (eventCompleted) return;
         eventCompleted = true;
         celebrating = true;
+        cancelGrace();
+        clearAllCombatBordersForCelebration();
         String teamName = team == 1 ? "Red Team" : "Blue Team";
         Bukkit.broadcast(FormatUtil.mm(team == 1 ? "<red><bold>RED TEAM WINS!</bold></red>" : "<blue><bold>BLUE TEAM WINS!</bold></blue>"));
         hud.broadcastTitle(eventViewers(), team == 1 ? "<red><bold>RED TEAM WINS!</bold></red>" : "<blue><bold>BLUE TEAM WINS!</bold></blue>",
@@ -2001,82 +2093,89 @@ public final class EventManager implements Listener {
     }
 
     private void startTournament() {
-        if (!eventOpen || participants.size() < 2) {
+        if (!eventOpen || startingArena) return;
+        if (participants.size() < 2) {
             broadcast("<red>Tournament requires at least 2 registered players.</red>");
             stopEvent("Tournament cancelled: not enough players");
             return;
         }
-        Set<UUID> onlineSet = new LinkedHashSet<>();
-        for (UUID id : participants) {
-            if (Bukkit.getPlayer(id) != null) onlineSet.add(id);
-        }
-        if (onlineSet.size() < 2) {
-            stopEvent("Tournament cancelled: players unavailable");
-            return;
-        }
-        // Auto-fill solos / incomplete squads cleanly if enabled (preserves existing friend pairs!)
-        if (squads.isTeamMode() && plugin.getConfig().getBoolean("tournament.auto-fill-solos", true)) {
-            int moved = squads.autoFillIncompleteTeams(onlineSet, this::safePlayerName, random);
-            if (moved > 0) {
-                broadcast("<aqua>Auto-matched <yellow>" + moved + "</yellow> solo/incomplete players into balanced <gold>"
-                        + squads.formatLabel() + "</gold> squads!</aqua>");
-                for (TournamentSquadManager.TournamentTeam t : squads.allTeams()) {
-                    List<String> names = new ArrayList<>();
-                    for (UUID m : t.members()) names.add(safePlayerName(m));
-                    for (UUID m : t.members()) {
-                        Player p = Bukkit.getPlayer(m);
-                        if (p != null) {
-                            p.sendMessage(FormatUtil.mm(PREFIX + "<gold>Finalized Squad:</gold> <yellow><bold>"
-                                    + FormatUtil.escape(t.name()) + "</bold></yellow> <gray>("
-                                    + FormatUtil.escape(String.join(", ", names)) + ")</gray>"));
+        cancelCountdown();
+        startingArena = true;
+        arenaManager.ensureArenaReady(selectedArena, null, () -> {
+            startingArena = false;
+            if (!eventOpen) return;
+            Set<UUID> onlineSet = new LinkedHashSet<>();
+            for (UUID id : participants) {
+                if (Bukkit.getPlayer(id) != null) onlineSet.add(id);
+            }
+            if (onlineSet.size() < 2) {
+                stopEvent("Tournament cancelled: players unavailable");
+                return;
+            }
+            // Auto-fill solos / incomplete squads cleanly if enabled (preserves existing friend pairs!)
+            if (squads.isTeamMode() && plugin.getConfig().getBoolean("tournament.auto-fill-solos", true)) {
+                int moved = squads.autoFillIncompleteTeams(onlineSet, this::safePlayerName, random);
+                if (moved > 0) {
+                    broadcast("<aqua>Auto-matched <yellow>" + moved + "</yellow> solo/incomplete players into balanced <gold>"
+                            + squads.formatLabel() + "</gold> squads!</aqua>");
+                    for (TournamentSquadManager.TournamentTeam t : squads.allTeams()) {
+                        List<String> names = new ArrayList<>();
+                        for (UUID m : t.members()) names.add(safePlayerName(m));
+                        for (UUID m : t.members()) {
+                            Player p = Bukkit.getPlayer(m);
+                            if (p != null) {
+                                p.sendMessage(FormatUtil.mm(PREFIX + "<gold>Finalized Squad:</gold> <yellow><bold>"
+                                        + FormatUtil.escape(t.name()) + "</bold></yellow> <gray>("
+                                        + FormatUtil.escape(String.join(", ", names)) + ")</gray>"));
+                            }
                         }
                     }
                 }
             }
-        }
 
-        int teamCount = squads.startBracket(onlineSet, random);
-        if (teamCount < 2) {
-            broadcast("<red>Tournament requires at least 2 teams to start the bracket (currently " + teamCount + ").</red>");
-            stopEvent("Tournament cancelled: not enough teams");
-            return;
-        }
-
-        Arena arena = arenaManager.get(selectedArena);
-        if (arena != null) {
-            blockTracker.startTracking(arenaManager.sharedWorldName(), arena);
-            arenaManager.setArenaBuildAllowed(selectedArena, isDestructibleCurrentMatch());
-        }
-        cancelCountdown();
-        eventOpen = false;
-        eventRunning = true;
-        paused = false;
-        matchStartedAt = System.currentTimeMillis();
-        phase = "tournament";
-        initialFighters = onlineSet.size();
-        spectators.clear();
-
-        Location audLoc = arena != null ? arenaManager.firstSpawn(arena, "audience") : null;
-        for (UUID id : onlineSet) {
-            Player p = Bukkit.getPlayer(id);
-            if (p != null) {
-                snapshotIfNeeded(p);
-                removeRulesBooks(p);
-                spectators.add(id);
-                enterProSpectatorMode(p, audLoc);
+            int teamCount = squads.startBracket(onlineSet, random);
+            if (teamCount < 2) {
+                broadcast("<red>Tournament requires at least 2 teams to start the bracket (currently " + teamCount + ").</red>");
+                stopEvent("Tournament cancelled: not enough teams");
+                return;
             }
-        }
 
-        broadcast("<gold><bold>⚔ " + squads.formatLabel().toUpperCase(Locale.ROOT) + " TOURNAMENT BEGINS! ⚔</bold></gold> <yellow>"
-                + teamCount + " squads competing" + (squads.isBo3Finals() ? " • Best-of-3 Grand Finals!" : "")
-                + (squads.isParallelRounds() ? " • Fast Parallel Early Rounds!" : "") + "</yellow>");
-        if (squads.lastByeTeam() != null) {
-            broadcast("<aqua>Bye Round:</aqua> <gold><bold>" + FormatUtil.escape(squads.lastByeTeam().name())
-                    + "</bold></gold> <gray>advances automatically to Round 2!</gray>");
-        }
-        sendTournamentRoundWebhook("Round 1");
-        refreshHologramsSafe();
-        startNextTournamentMatch();
+            Arena arena = arenaManager.get(selectedArena);
+            if (arena != null) {
+                blockTracker.startTracking(arenaManager.sharedWorldName(), arena);
+                arenaManager.setArenaBuildAllowed(selectedArena, isDestructibleCurrentMatch());
+            }
+            eventOpen = false;
+            eventRunning = true;
+            paused = false;
+            pausedAtMs = 0L;
+            matchStartedAt = System.currentTimeMillis();
+            phase = "tournament";
+            initialFighters = onlineSet.size();
+            spectators.clear();
+
+            Location audLoc = arena != null ? arenaManager.firstSpawn(arena, "audience") : null;
+            for (UUID id : onlineSet) {
+                Player p = Bukkit.getPlayer(id);
+                if (p != null) {
+                    snapshotIfNeeded(p);
+                    removeRulesBooks(p);
+                    spectators.add(id);
+                    enterProSpectatorMode(p, audLoc);
+                }
+            }
+
+            broadcast("<gold><bold>⚔ " + squads.formatLabel().toUpperCase(Locale.ROOT) + " TOURNAMENT BEGINS! ⚔</bold></gold> <yellow>"
+                    + teamCount + " squads competing" + (squads.isBo3Finals() ? " • Best-of-3 Grand Finals!" : "")
+                    + (squads.isParallelRounds() ? " • Fast Parallel Early Rounds!" : "") + "</yellow>");
+            if (squads.lastByeTeam() != null) {
+                broadcast("<aqua>Bye Round:</aqua> <gold><bold>" + FormatUtil.escape(squads.lastByeTeam().name())
+                        + "</bold></gold> <gray>advances automatically to Round 2!</gray>");
+            }
+            sendTournamentRoundWebhook("Round 1");
+            refreshHologramsSafe();
+            startNextTournamentMatch();
+        });
     }
 
     private void sendTournamentRoundWebhook(String roundLabel) {
@@ -2210,7 +2309,10 @@ public final class EventManager implements Listener {
     }
 
     private void launchParallelTournamentBatch(List<TournamentSquadManager.MatchPair> batch, List<String> arenaPool) {
-        activeBorder = null;
+        if (activeBorder != null) {
+            borders.stop(activeBorder);
+            activeBorder = null;
+        }
         alive.clear();
         teams.clear();
         activeParallelMatches.clear();
@@ -2252,6 +2354,8 @@ public final class EventManager implements Listener {
                     checkParallelMatchEnd(pm);
                     return;
                 }
+                pm.startedAtMs = System.currentTimeMillis();
+                pm.suddenDeathActive = false;
                 prepareTournamentSide(readyA, 1, pts.get(0), a, aId);
                 prepareTournamentSide(readyB, 2, pts.get(1), a, aId);
                 pm.border = createPhaseBorder(a, squads.isTeamMode() ? "wave2" : "final", readyA.size() + readyB.size(), a.playableRadius() * 2.0);
@@ -2271,7 +2375,7 @@ public final class EventManager implements Listener {
         java.util.concurrent.atomic.AtomicInteger pendingArenas = new java.util.concurrent.atomic.AtomicInteger(batchMatches.size());
         for (ParallelMatch pm : batchMatches) {
             arenaManager.ensureArenaReady(pm.arenaId, null, () -> {
-                if (pendingArenas.decrementAndGet() != 0 || !eventRunning || pm.finished) return;
+                if (pendingArenas.decrementAndGet() != 0 || !eventRunning || activeParallelMatches.isEmpty()) return;
                 launchActions.forEach(Runnable::run);
                 if (!alive.isEmpty()) startGracePeriod(alive, "Parallel Round " + squads.currentRound());
             });
@@ -2284,6 +2388,10 @@ public final class EventManager implements Listener {
         if (pm == null || pm.finished || !eventRunning) return;
         if (!pm.aliveA.isEmpty() && !pm.aliveB.isEmpty()) return;
         pm.finished = true;
+        if (pm.border != null) {
+            borders.stop(pm.border);
+            pm.border = null;
+        }
         activeParallelMatches.remove(pm);
 
         TournamentSquadManager.TournamentTeam winner = !pm.aliveA.isEmpty() ? pm.teamA : (!pm.aliveB.isEmpty() ? pm.teamB : null);
@@ -2396,7 +2504,10 @@ public final class EventManager implements Listener {
         if (active == null) return;
         cancelGrace();
         tournamentSuddenDeathActive = false;
-        activeBorder = null;
+        if (activeBorder != null) {
+            borders.stop(activeBorder);
+            activeBorder = null;
+        }
 
         // Move active fighters back to spectator gallery & clear their borders
         Arena arena = arenaManager.get(selectedArena);
@@ -2454,8 +2565,24 @@ public final class EventManager implements Listener {
         });
     }
 
+    private void clearAllCombatBordersForCelebration() {
+        if (activeBorder != null) {
+            borders.stop(activeBorder);
+            activeBorder = null;
+        }
+        for (ParallelMatch pm : activeParallelMatches) {
+            if (pm.border != null) {
+                borders.stop(pm.border);
+                pm.border = null;
+            }
+        }
+        for (UUID id : eventViewers()) {
+            borders.clear(id);
+        }
+    }
+
     private void finishTournamentChampion(TournamentSquadManager.TournamentTeam champion) {
-        if (eventCompleted || champion == null) return;
+        if (!eventRunning || eventCompleted || champion == null) return;
         // 1v1 solo tournament delegates cleanly to finishWinner so 1v1 Elo/predictions/podium match identically!
         if (!squads.isTeamMode() && champion.size() == 1) {
             finishWinner(champion.leader());
@@ -2463,6 +2590,8 @@ public final class EventManager implements Listener {
         }
         eventCompleted = true;
         celebrating = true;
+        cancelGrace();
+        clearAllCombatBordersForCelebration();
         eventWinner = champion.leader();
 
         String champLabel = champion.name();
@@ -2554,9 +2683,11 @@ public final class EventManager implements Listener {
     }
 
     private void finishWinner(UUID winnerId) {
-        if (eventCompleted || winnerId == null) return;
+        if (!eventRunning || eventCompleted || winnerId == null) return;
         eventCompleted = true;
         celebrating = true;
+        cancelGrace();
+        clearAllCombatBordersForCelebration();
         eventWinner = winnerId;
         OfflinePlayer offline = Bukkit.getOfflinePlayer(winnerId);
         String winnerName = offline.getName() == null ? "Player" : offline.getName();
@@ -2781,7 +2912,7 @@ public final class EventManager implements Listener {
                 boolean afkEnabled = plugin.getConfig().getBoolean("afk.enabled", true);
                 long afkLimit = Math.max(30L, plugin.getConfig().getLong("afk.eliminate-after-seconds", 300L)) * 1000L;
 
-                if (afkEnabled) {
+                if (afkEnabled && !paused) {
                     for (UUID fighterId : new HashSet<>(alive)) {
                         Player fighter = Bukkit.getPlayer(fighterId);
                         if (fighter == null) continue;
@@ -2833,40 +2964,73 @@ public final class EventManager implements Listener {
                     }
                 }
 
-                // Anti-Stall Sudden Death & Damage Tie-Breaker for Tournament Center-Stage Matches!
-                if (eventMode == EventMode.TOURNAMENT && squads.currentMatchup() != null
-                        && activeBorder != null && !gracePeriodActive && plugin.getConfig().getBoolean("sudden-death.enabled", true)) {
+                // Anti-Stall Sudden Death & Damage Tie-Breaker for Tournament Center-Stage & Parallel Matches!
+                if (eventMode == EventMode.TOURNAMENT && !paused && !gracePeriodActive
+                        && plugin.getConfig().getBoolean("sudden-death.enabled", true)) {
                     long sdTrigger = Math.max(30L, plugin.getConfig().getLong("sudden-death.tournament-match-seconds", 180L));
                     long sdTiebreak = Math.max(15L, plugin.getConfig().getLong("sudden-death.tiebreak-after-seconds", 60L));
-                    double sdBorder = Math.max(8.0, plugin.getConfig().getDouble("sudden-death.border-size", 12.0));
-                    long matchElapsed = Math.max(0L, (now - tournamentMatchStartedAtMs) / 1000L);
-                    if (!tournamentSuddenDeathActive && matchElapsed >= sdTrigger) {
-                        tournamentSuddenDeathActive = true;
-                        tournamentSdStartedMs = now;
-                        sdBorder = Math.min(sdBorder, activeBorder.size());
-                        borders.shrink(activeBorder, sdBorder, 15L);
-                        for (UUID fid : alive) {
-                            Player fp = Bukkit.getPlayer(fid);
-                            if (fp != null) fp.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 20 * 120, 0, false, false, false));
+                    double sdBorderCfg = Math.max(8.0, plugin.getConfig().getDouble("sudden-death.border-size", 12.0));
+
+                    if (squads.currentMatchup() != null && activeBorder != null) {
+                        long matchElapsed = Math.max(0L, (now - tournamentMatchStartedAtMs) / 1000L);
+                        if (!tournamentSuddenDeathActive && matchElapsed >= sdTrigger) {
+                            tournamentSuddenDeathActive = true;
+                            tournamentSdStartedMs = now;
+                            double sdBorder = Math.min(sdBorderCfg, activeBorder.size());
+                            borders.shrink(activeBorder, sdBorder, 15L);
+                            for (UUID fid : alive) {
+                                Player fp = Bukkit.getPlayer(fid);
+                                if (fp != null) fp.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 20 * 120, 0, false, false, false));
+                            }
+                            hud.broadcastTitle(viewers, "<red><bold>⚡ SUDDEN DEATH! ⚡</bold></red>",
+                                    "<yellow>Border closing to " + (int) sdBorder + "x" + (int) sdBorder + " — Highest damage wins in " + sdTiebreak + "s!</yellow>",
+                                    100, 1800, 300);
+                            broadcast("<red><bold>⚡ TOURNAMENT SUDDEN DEATH!</bold></red> <yellow>Border closing to " + (int) sdBorder + "x" + (int) sdBorder + " — Damage Tie-Breaker in " + sdTiebreak + "s!</yellow>");
+                        } else if (tournamentSuddenDeathActive && ((now - tournamentSdStartedMs) / 1000L) >= sdTiebreak) {
+                            TournamentSquadManager.ActiveMatchup cm = squads.currentMatchup();
+                            double dmgA = 0.0, dmgB = 0.0;
+                            for (UUID m : cm.teamA().members()) dmgA += tournamentMatchDamage.getOrDefault(m, 0.0);
+                            for (UUID m : cm.teamB().members()) dmgB += tournamentMatchDamage.getOrDefault(m, 0.0);
+                            int winId = dmgA >= dmgB ? cm.teamA().id() : cm.teamB().id();
+                            broadcast("<gold><bold>⚡ SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>Highest Damage wins ("
+                                    + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>");
+                            completeTournamentMatch(winId);
                         }
-                        hud.broadcastTitle(viewers, "<red><bold>⚡ SUDDEN DEATH! ⚡</bold></red>",
-                                "<yellow>Border closing to " + (int) sdBorder + "x" + (int) sdBorder + " — Highest damage wins in " + sdTiebreak + "s!</yellow>",
-                                100, 1800, 300);
-                        broadcast("<red><bold>⚡ TOURNAMENT SUDDEN DEATH!</bold></red> <yellow>Border closing to " + (int) sdBorder + "x" + (int) sdBorder + " — Damage Tie-Breaker in " + sdTiebreak + "s!</yellow>");
-                    } else if (tournamentSuddenDeathActive && ((now - tournamentSdStartedMs) / 1000L) >= sdTiebreak) {
-                        TournamentSquadManager.ActiveMatchup cm = squads.currentMatchup();
-                        double dmgA = 0.0, dmgB = 0.0;
-                        for (UUID m : cm.teamA().members()) dmgA += tournamentMatchDamage.getOrDefault(m, 0.0);
-                        for (UUID m : cm.teamB().members()) dmgB += tournamentMatchDamage.getOrDefault(m, 0.0);
-                        int winId = dmgA >= dmgB ? cm.teamA().id() : cm.teamB().id();
-                        broadcast("<gold><bold>⚡ SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>Highest Damage wins ("
-                                + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>");
-                        completeTournamentMatch(winId);
+                    } else if (!activeParallelMatches.isEmpty()) {
+                        for (ParallelMatch pm : new ArrayList<>(activeParallelMatches)) {
+                            if (pm.finished || pm.border == null || pm.startedAtMs <= 0L) continue;
+                            long pmElapsed = Math.max(0L, (now - pm.startedAtMs) / 1000L);
+                            if (!pm.suddenDeathActive && pmElapsed >= sdTrigger) {
+                                pm.suddenDeathActive = true;
+                                pm.suddenDeathStartedMs = now;
+                                double sdBorder = Math.min(sdBorderCfg, pm.border.size());
+                                borders.shrink(pm.border, sdBorder, 15L);
+                                Set<UUID> fightersInMatch = new LinkedHashSet<>(pm.aliveA);
+                                fightersInMatch.addAll(pm.aliveB);
+                                for (UUID fid : fightersInMatch) {
+                                    Player fp = Bukkit.getPlayer(fid);
+                                    if (fp != null) fp.addPotionEffect(new PotionEffect(PotionEffectType.GLOWING, 20 * 120, 0, false, false, false));
+                                }
+                                hud.broadcastTitle(fightersInMatch, "<red><bold>⚡ SUDDEN DEATH! ⚡</bold></red>",
+                                        "<yellow>Border closing to " + (int) sdBorder + "x" + (int) sdBorder + " — Highest damage wins in " + sdTiebreak + "s!</yellow>",
+                                        100, 1800, 300);
+                            } else if (pm.suddenDeathActive && ((now - pm.suddenDeathStartedMs) / 1000L) >= sdTiebreak) {
+                                double dmgA = 0.0, dmgB = 0.0;
+                                for (UUID m : pm.teamA.members()) dmgA += pm.matchDamage.getOrDefault(m, 0.0);
+                                for (UUID m : pm.teamB.members()) dmgB += pm.matchDamage.getOrDefault(m, 0.0);
+                                if (dmgA >= dmgB) pm.aliveB.clear();
+                                else pm.aliveA.clear();
+                                broadcast("<gold><bold>⚡ PARALLEL SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>"
+                                        + FormatUtil.escape(dmgA >= dmgB ? pm.teamA.name() : pm.teamB.name())
+                                        + " wins by damage (" + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>");
+                                checkParallelMatchEnd(pm);
+                            }
+                        }
                     }
                 }
 
                 // Enforce REAL WorldBorder damage every second (Paper per-player virtual borders are visual-only!)
-                if (arena != null && !gracePeriodActive) {
+                if (arena != null && !gracePeriodActive && !paused) {
                     double baseBorderDmg = Math.max(0.5, plugin.getConfig().getDouble("world-border.damage-per-second", 2.0));
                     for (UUID fighterId : new ArrayList<>(alive)) {
                         Player fighter = Bukkit.getPlayer(fighterId);
@@ -2906,10 +3070,12 @@ public final class EventManager implements Listener {
                     hud.updateBossBar("<gold>Tournament Round " + squads.currentRound() + "</gold> • "
                             + activeParallelMatches.size() + " matches", 1.0f, BossBar.Color.YELLOW, viewers);
                 } else {
+                    int bInt = (int) Math.round(currentBorderSize());
+                    String borderSeg = bInt > 0 ? " <dark_gray>|</dark_gray> <red>Border " + bInt + "x" + bInt + "</red>" : "";
                     hud.updateBossBar(
                             "<gold><bold>" + FormatUtil.escape(eventMode.displayName()) + "</bold></gold> <dark_gray>|</dark_gray> <green>"
                                     + alive.size() + " Alive</green> <dark_gray>|</dark_gray> <aqua>" + phase.toUpperCase(Locale.ROOT)
-                                    + "</aqua> <dark_gray>|</dark_gray> <red>Border " + (int) Math.round(currentBorderSize()) + "x" + (int) Math.round(currentBorderSize()) + "</red>",
+                                    + "</aqua>" + borderSeg,
                             aliveRatio, barColor, viewers
                     );
                 }
@@ -3016,8 +3182,14 @@ public final class EventManager implements Listener {
     private void applyPhaseBorder(String phaseName) {
         Arena arena = arenaManager.get(selectedArena);
         if (arena == null) return;
-        activeBorder = createPhaseBorder(arena, phaseName, alive.size(),
-                activeBorder == null ? arena.playableRadius() * 2.0 : activeBorder.size());
+        double startSize = activeBorder == null ? arena.playableRadius() * 2.0 : activeBorder.size();
+        if (activeBorder != null) {
+            borders.stop(activeBorder);
+        }
+        activeBorder = createPhaseBorder(arena, phaseName, alive.size(), startSize);
+        if (paused) {
+            borders.setPaused(activeBorder, true);
+        }
         for (UUID id : alive) {
             Player player = Bukkit.getPlayer(id);
             if (player != null) borders.show(player, activeBorder);
@@ -3472,12 +3644,13 @@ public final class EventManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (player.hasPermission("clasherevents.admin")) return;
+        boolean activeFighter = eventRunning && alive.contains(player.getUniqueId());
+        if (!activeFighter && player.hasPermission("clasherevents.admin")) return;
         if (inWaitingLobby(player)) {
             event.setCancelled(true);
             return;
         }
-        if (eventRunning && alive.contains(player.getUniqueId())) {
+        if (activeFighter) {
             if (!isDestructibleCurrentMatch()) {
                 event.setCancelled(true);
                 return;
@@ -3505,12 +3678,13 @@ public final class EventManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (player.hasPermission("clasherevents.admin")) return;
+        boolean activeFighter = eventRunning && alive.contains(player.getUniqueId());
+        if (!activeFighter && player.hasPermission("clasherevents.admin")) return;
         if (inWaitingLobby(player)) {
             event.setCancelled(true);
             return;
         }
-        if (eventRunning && alive.contains(player.getUniqueId())) {
+        if (activeFighter) {
             if (!isDestructibleCurrentMatch()) {
                 event.setCancelled(true);
                 return;
@@ -3532,12 +3706,13 @@ public final class EventManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (player.hasPermission("clasherevents.admin")) return;
+        boolean activeFighter = eventRunning && alive.contains(player.getUniqueId());
+        if (!activeFighter && player.hasPermission("clasherevents.admin")) return;
         if (inWaitingLobby(player)) {
             event.setCancelled(true);
             return;
         }
-        if (eventRunning && alive.contains(player.getUniqueId())) {
+        if (activeFighter) {
             if (!isDestructibleCurrentMatch()) {
                 event.setCancelled(true);
                 return;
@@ -3733,9 +3908,7 @@ public final class EventManager implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onTeamFriendlyFire(EntityDamageByEntityEvent event) {
         if (!eventRunning) return;
-        Player attacker = null;
-        if (event.getDamager() instanceof Player direct) attacker = direct;
-        else if (event.getDamager() instanceof Projectile proj && proj.getShooter() instanceof Player shooter) attacker = shooter;
+        Player attacker = combatAttribution.resolveAttacker(event.getDamager());
         if (attacker != null && spectators.contains(attacker.getUniqueId())) {
             event.setCancelled(true);
             return;
@@ -3746,11 +3919,19 @@ public final class EventManager implements Listener {
             return;
         }
         if (!alive.contains(victim.getUniqueId())) return;
-        if (celebrating || gracePeriodActive) {
+        if (celebrating || gracePeriodActive || paused) {
             event.setCancelled(true);
             return;
         }
         if (attacker == null || !alive.contains(attacker.getUniqueId())) return;
+
+        // Allow self-damage (e.g., own crystal/TNT/pearl) without overwriting opponent kill credit or inflating stats!
+        if (attacker.getUniqueId().equals(victim.getUniqueId())) {
+            long now = System.currentTimeMillis();
+            lastMovementAt.put(victim.getUniqueId(), now);
+            afkWarned.remove(victim.getUniqueId());
+            return;
+        }
 
         Integer teamA = teams.get(attacker.getUniqueId());
         Integer teamV = teams.get(victim.getUniqueId());
@@ -3772,6 +3953,10 @@ public final class EventManager implements Listener {
         lastDamager.put(victim.getUniqueId(), attacker.getUniqueId());
         matchDamageDealt.merge(attacker.getUniqueId(), event.getFinalDamage(), Double::sum);
         tournamentMatchDamage.merge(attacker.getUniqueId(), event.getFinalDamage(), Double::sum);
+        ParallelMatch pm = parallelByPlayer.get(attacker.getUniqueId());
+        if (pm != null && !pm.finished) {
+            pm.matchDamage.merge(attacker.getUniqueId(), event.getFinalDamage(), Double::sum);
+        }
         lastHotFightLocation = victim.getLocation().clone();
         long now = System.currentTimeMillis();
         lastCombatAt.put(victim.getUniqueId(), now);
@@ -4120,6 +4305,9 @@ public final class EventManager implements Listener {
 
         int victimStreak = matchKills.getOrDefault(id, 0);
         UUID killerId = lastDamager.remove(id);
+        if (killerId == null && victim.getKiller() != null && !victim.getKiller().getUniqueId().equals(id)) {
+            killerId = victim.getKiller().getUniqueId();
+        }
         lastCombatAt.remove(id);
         if (killerId != null) {
             Player killer = Bukkit.getPlayer(killerId);
@@ -4266,7 +4454,7 @@ public final class EventManager implements Listener {
                 if (!points.isEmpty()) player.teleport(points.get(random.nextInt(points.size())));
                 player.setGameMode(GameMode.SURVIVAL);
                 exitProSpectatorMode(player);
-                applyModifiersToFighter(player);
+                applyModifiersToFighter(player, false);
                 hideAllSpectatorsFrom(player);
                 player.sendMessage(FormatUtil.mm(PREFIX + "<green>Reconnected! Your event state has been restored (no fresh kit issued).</green>"));
                 applyCurrentBorderToPlayer(player);
