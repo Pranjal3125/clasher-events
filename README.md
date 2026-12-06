@@ -6,13 +6,14 @@
 
 A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — featuring **54 Mathematically Verified Pro PvP Structures (3 Flagship Hubs + 27 Main/FFA Arenas + 24 Dedicated 1v1 Duel Arenas — 3 Distinct Themes Per Mode, ZERO Holes!)**, **Next-Gen 3D Floating Trophy Holograms (`TextDisplay` + Enchanted `ItemDisplay`)**, **4 Elevated Hero Pedestal Lobby NPCs**, **Zero-GC Streaming Schematic Paster**, **Modular Admin Hub + Paginated 51-Arena Manager + Map Variant Picker**, **FFA Squads Tournaments (`Solo / Duo / Trio / Squad`)**, **Bracket Tournaments (`1v1–4v4`) with Live "Up Next" Queue**, and **Full EssentialsX / EssentialsSpawn Compatibility**.
 
+[![Build Clasher Events](https://github.com/Pranjal3125/clasher-events/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Pranjal3125/clasher-events/actions/workflows/build.yml)
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
 ![Paper](https://img.shields.io/badge/Paper-26.2%2B-38bdf8)
 ![Dependencies](https://img.shields.io/badge/Required%20Deps-Zero-10b981)
 ![Tests](https://img.shields.io/badge/JUnit%205-tests-brightgreen)
 ![Release](https://img.shields.io/badge/Version-3.0.0-a855f7)
 
-[Source](https://github.com/Pranjal3125/clasher-events) · [Releases](https://github.com/Pranjal3125/clasher-events/releases) · [Issues](https://github.com/Pranjal3125/clasher-events/issues)
+[Source](https://github.com/Pranjal3125/clasher-events) · [Actions](https://github.com/Pranjal3125/clasher-events/actions/workflows/build.yml) · [Releases](https://github.com/Pranjal3125/clasher-events/releases) · [Issues](https://github.com/Pranjal3125/clasher-events/issues)
 
 </div>
 
