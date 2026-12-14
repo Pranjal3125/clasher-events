@@ -5,3 +5,16 @@ target/
 .DS_Store
 
 __pycache__/
+
+# Eclipse
+.classpath
+.project
+.settings/
+
+# OS
+Thumbs.db
+desktop.ini
+
+# Build / logs
+dependency-reduced-pom.xml
+*.log
