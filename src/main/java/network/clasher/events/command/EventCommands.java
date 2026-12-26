@@ -25,12 +25,12 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Command executor and tab-completer for /ce, /event, and /latejoin (v2.0).
+ * Command executor and tab-completer for /ce, /event, and /latejoin (v3.1.0).
  */
 public final class EventCommands implements CommandExecutor, TabCompleter {
     private static final String PREFIX = "<gold><bold>CLASHER EVENTS</bold></gold> <dark_gray>»</dark_gray> ";
     private static final List<String> EVENT_SUBS = List.of(
-            "menu", "join", "leave", "queue", "party", "ffa", "inv", "squad", "bracket", "duel", "accept", "decline", "kiteditor", "modevote", "vote", "cheer", "team", "tc", "points", "stats", "top", "history", "spectate", "help"
+            "menu", "join", "leave", "queue", "party", "ffa", "parkour", "inv", "squad", "bracket", "duel", "accept", "decline", "kiteditor", "modevote", "vote", "cheer", "team", "tc", "points", "stats", "top", "history", "spectate", "help"
     );
     private static final List<String> CE_SUBS = List.of(
             "gui", "help", "setup", "create", "tournament", "ffatourney", "modifiers", "autocam", "ffareset", "voteopen", "start", "skip", "timeskip", "stop", "pause", "resume", "status", "settings", "arenas", "reload",
@@ -123,6 +123,7 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                     }
                 }
             }
+            case "parkour" -> events.handleParkourCommand(player, args.length >= 2 && args[1].equalsIgnoreCase("restart"));
             case "inv", "inspect" -> {
                 if (args.length < 2) player.sendMessage(FormatUtil.mm("<red>Usage:</red> <yellow>/event inv <token></yellow>"));
                 else gui.openPostDuelInventoryGui(player, args[1]);
@@ -188,7 +189,10 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
             }
             case "kiteditor", "kit" -> {
                 if (args.length >= 2) {
-                    gui.openKitLayoutEditor(player, args[1].toLowerCase(Locale.ROOT));
+                    String resolvedKit = EventMode.fromInput(args[1])
+                            .map(EventMode::defaultKitId)
+                            .orElse(args[1].toLowerCase(Locale.ROOT));
+                    gui.openKitLayoutEditor(player, resolvedKit);
                 } else if ((events.isEventOpen() || events.isEventRunning()) && events.selectedKit() != null && !events.selectedKit().isEmpty()) {
                     gui.openKitLayoutEditor(player, events.selectedKit());
                 } else {
@@ -269,7 +273,7 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                 player.sendMessage(FormatUtil.mm("  <yellow>/event join</yellow> <dark_gray>│</dark_gray> <yellow>/event leave</yellow> <dark_gray>│</dark_gray> <yellow>/event spectate</yellow>"));
                 player.sendMessage(FormatUtil.mm("  <yellow>/event queue [kit]</yellow> <dark_gray>│</dark_gray> <yellow>/event ffa [sword|crystal]</yellow> <dark_gray>│</dark_gray> <yellow>/event duel <player></yellow>"));
                 player.sendMessage(FormatUtil.mm("  <yellow>/event party</yellow> <dark_gray>│</dark_gray> <yellow>/event squad</yellow> <dark_gray>│</dark_gray> <yellow>/event bracket</yellow> <gray>(Live & Up Next!)</gray>"));
-                player.sendMessage(FormatUtil.mm("  <yellow>/event kiteditor</yellow> <dark_gray>│</dark_gray> <yellow>/event vote</yellow> <dark_gray>│</dark_gray> <yellow>/event stats</yellow> <dark_gray>│</dark_gray> <yellow>/event top</yellow> <dark_gray>│</dark_gray> <yellow>/event history</yellow>"));
+                player.sendMessage(FormatUtil.mm("  <yellow>/event kiteditor</yellow> <dark_gray>│</dark_gray> <yellow>/event parkour [restart]</yellow> <dark_gray>│</dark_gray> <yellow>/event vote</yellow> <dark_gray>│</dark_gray> <yellow>/event stats</yellow> <dark_gray>│</dark_gray> <yellow>/event top</yellow> <dark_gray>│</dark_gray> <yellow>/event history</yellow>"));
                 player.sendMessage(FormatUtil.mm("<dark_gray><st>--------------------------------------</st></dark_gray>"));
             }
         }
@@ -371,7 +375,7 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
             }
             case "holograms", "holo", "npcs" -> {
                 plugin.refreshHolograms();
-                sender.sendMessage(FormatUtil.mm("<green>Refreshed all 3D Lobby, Tournament Hall, Winner Podium holograms & 4 Clickable Lobby NPCs!</green>"));
+                sender.sendMessage(FormatUtil.mm("<green>Refreshed all 3D Lobby, Tournament Hall, Winner Podium holograms & 10 Clickable Lobby & Tournament NPCs!</green>"));
             }
             case "modifiers", "mutators" -> {
                 if (args.length < 2 || args[1].equalsIgnoreCase("gui")) {
@@ -802,6 +806,7 @@ public final class EventCommands implements CommandExecutor, TabCompleter {
                     && List.of("invite", "accept", "decline", "kick").contains(args[1].toLowerCase(Locale.ROOT))) {
                 for (Player p : Bukkit.getOnlinePlayers()) options.add(p.getName());
             } else if (args.length == 2 && args[0].equalsIgnoreCase("top")) options.addAll(List.of("elo", "wins", "kills", "points"));
+            else if (args.length == 2 && args[0].equalsIgnoreCase("parkour")) options.add("restart");
             else if (args.length == 2 && args[0].equalsIgnoreCase("kiteditor")) options.addAll(kits.kitIds());
             else if (args.length == 2 && List.of("stats", "duel", "accept").contains(args[0].toLowerCase(Locale.ROOT))) {
                 for (Player p : Bukkit.getOnlinePlayers()) options.add(p.getName());

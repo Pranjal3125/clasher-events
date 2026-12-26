@@ -28,9 +28,9 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Clasher Events v2.8 Flicker-Free Esports HUD Engine:
+ * Clasher Events v3.1.0 Flicker-Free Esports HUD Engine:
  * - Adventure BossBars & Titles
- * - Gradient-branded zero-flicker Team-prefix Sidebars for Events, Bracket/FFA Tournaments, Casual Duels & Warmup FFA
+ * - Gradient-branded zero-flicker Team-prefix Sidebars for Main/Tournament Lobbies, Events, Bracket/FFA Tournaments, Casual Duels & Warmup FFA
  * - Crisp Tablist Header & Footer with live Mode, Ping, Rank, Elo, K/D & Wins (EssentialsX-safe cleanup on exit!)
  * - Live Below-Name Health (❤) & Hit Health ActionBar
  * - Colored Team Wars nametags ([RED]/[BLUE]) + FFA Squads Ally/Rival nametags ([ALLY]/[S#])
@@ -340,8 +340,68 @@ public final class EventHudManager {
         applySidebarDiff(player.getUniqueId(), board, obj, lines);
     }
 
+    /**
+     * Flicker-free Main Lobby & Tournament Hall Sidebar + Branded Tablist.
+     */
+    public void updateLobbySidebar(
+            Player player,
+            boolean inTournamentLobby,
+            String statusMini,
+            int onlineCount,
+            int queuedCount,
+            int ffaCount,
+            long parkourBestMs,
+            DataStore.PlayerStats stats
+    ) {
+        if (player == null || !player.isOnline()) return;
+        String serverIp = plugin.getConfig().getString("branding.server-ip", "play.clashernetwork.fun");
+        int ping = Math.max(0, player.getPing());
+        DataStore.PlayerStats safeStats = stats != null
+                ? stats
+                : new DataStore.PlayerStats(0, 0, 0, 1000, 0, 0);
+        String hubName = inTournamentLobby ? "Colosseum Stadium" : "Celestial Zenith";
+        String safeStatus = (statusMini == null || statusMini.isBlank()) ? "<gray>Idle</gray>" : statusMini;
+        String parkourPb = parkourBestMs <= 0L ? "--" : DataStore.formatParkourTime(parkourBestMs);
+
+        if (isTablistEnabled()) {
+            String tabSub = "<aqua>" + hubName + "</aqua> <dark_gray>•</dark_gray> " + safeStatus
+                    + " <dark_gray>•</dark_gray> <yellow>" + queuedCount + " Duels</yellow>"
+                    + " <dark_gray>•</dark_gray> <red>" + ffaCount + " FFA</red>";
+            String tabTitle = inTournamentLobby
+                    ? "<gradient:#FFD700:#FFA500><bold>🏆 TOURNAMENT HALL 🏆</bold></gradient>"
+                    : "<gradient:#FFD700:#FF8C00><bold>✦ CLASHER EVENTS ✦</bold></gradient>";
+            sendBrandedTab(player, tabTitle, tabSub, safeStats, ping, serverIp, onlineCount);
+        }
+
+        if (!isScoreboardEnabled()) return;
+        String boardTitle = inTournamentLobby
+                ? "<gradient:#FFD700:#FFA500><bold>🏆 TOURNAMENT HALL 🏆</bold></gradient>"
+                : "<gradient:#FFD700:#FF8C00><bold>✦ CLASHER EVENTS ✦</bold></gradient>";
+        Scoreboard board = ensureBoard(player, boardTitle);
+        if (board == null) return;
+        Objective obj = board.getObjective("ce_hud");
+        if (obj == null) return;
+
+        List<String> lines = new ArrayList<>(MAX_LINES);
+        lines.add(DIVIDER);
+        lines.add("<gold>▏</gold> <gray>Hub:</gray> <aqua><bold>" + hubName + "</bold></aqua>");
+        lines.add("<gold>▏</gold> <gray>Status:</gray> " + safeStatus);
+        lines.add("<gold>▏</gold> <gray>Online:</gray> <green>" + onlineCount + "</green> <dark_gray>│</dark_gray> <gray>Ping:</gray> " + pingMini(ping));
+        lines.add("<gold>▏</gold> <gray>Duels:</gray> <yellow>" + queuedCount + "</yellow> <dark_gray>│</dark_gray> <gray>FFA:</gray> <red>" + ffaCount + "</red>");
+        lines.add("");
+        lines.add("<aqua>▏</aqua> " + safeStats.rankBadgeMini() + " <gold>" + safeStats.elo() + "</gold> <dark_gray>│</dark_gray> <gray>PB:</gray> <green>" + FormatUtil.escape(parkourPb) + "</green>");
+        lines.add("<aqua>▏</aqua> <gray>Wins:</gray> <yellow>" + safeStats.wins() + "</yellow> <dark_gray>│</dark_gray> <gray>Streak:</gray> <green>" + safeStats.winStreak() + "</green>");
+        lines.add("");
+        lines.add("<gradient:#00E5FF:#38BDF8>" + FormatUtil.escape(trim(serverIp, 24)) + "</gradient>");
+
+        applySidebarDiff(player.getUniqueId(), board, obj, lines);
+    }
+
     private void sendBrandedTab(Player player, String titleMini, String subLineMini, DataStore.PlayerStats stats, int pingMs, String serverIp) {
-        int online = Bukkit.getOnlinePlayers().size();
+        sendBrandedTab(player, titleMini, subLineMini, stats, pingMs, serverIp, Bukkit.getOnlinePlayers().size());
+    }
+
+    private void sendBrandedTab(Player player, String titleMini, String subLineMini, DataStore.PlayerStats stats, int pingMs, String serverIp, int onlineCount) {
         String tabHeader = "\n" + titleMini + "\n"
                 + subLineMini + "\n"
                 + "<dark_gray>⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯</dark_gray>\n";
@@ -349,7 +409,7 @@ public final class EventHudManager {
                 + stats.rankBadgeMini() + " <dark_gray>│</dark_gray> <gray>Elo:</gray> <gold><bold>" + stats.elo() + "</bold></gold>"
                 + " <dark_gray>│</dark_gray> <gray>Wins:</gray> <yellow>" + stats.wins() + "</yellow>"
                 + " <dark_gray>│</dark_gray> <gray>K/D:</gray> <aqua>" + stats.kdFormatted() + "</aqua>\n"
-                + "<gray>Ping:</gray> " + pingMini(pingMs) + " <dark_gray>│</dark_gray> <gray>Online:</gray> <green>" + online + "</green>"
+                + "<gray>Ping:</gray> " + pingMini(pingMs) + " <dark_gray>│</dark_gray> <gray>Online:</gray> <green>" + onlineCount + "</green>"
                 + " <dark_gray>│</dark_gray> <gradient:#00E5FF:#38BDF8>" + FormatUtil.escape(serverIp) + "</gradient>\n";
         String tabKey = tabHeader + "\0" + tabFooter;
         if (!tabKey.equals(lastTabState.get(player.getUniqueId()))) {

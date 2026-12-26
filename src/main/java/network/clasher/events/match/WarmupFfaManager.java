@@ -13,6 +13,7 @@ import network.clasher.events.util.FormatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.attribute.Attribute;
@@ -24,6 +25,9 @@ import org.bukkit.entity.Entity;
 import org.bukkit.entity.ExperienceOrb;
 import org.bukkit.entity.Item;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -100,6 +104,8 @@ public final class WarmupFfaManager implements Listener {
     private final DataStore data;
     private final EventManager events;
     private final EventHudManager hud;
+    private final NamespacedKey lobbyItemKey;
+    private final NamespacedKey rulesBookKey;
     private CasualDuelManager casualDuels;
     private final Random random = new Random();
 
@@ -137,6 +143,8 @@ public final class WarmupFfaManager implements Listener {
         this.data = data;
         this.events = events;
         this.hud = hud;
+        this.lobbyItemKey = new NamespacedKey(plugin, "lobby-item");
+        this.rulesBookKey = new NamespacedKey(plugin, "rules-book");
         this.crystalResetRemainingSec = configuredResetSeconds();
         startAutoResetLoop();
     }
@@ -224,6 +232,14 @@ public final class WarmupFfaManager implements Listener {
             player.sendMessage(FormatUtil.mm(PREFIX + "<red>Warmup FFA is paused during official Server Events! Run <yellow>/event join</yellow>.</red>"));
             return;
         }
+        if (player.isDead()) {
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>You cannot join Warmup FFA while dead! Respawn first.</red>"));
+            return;
+        }
+        if (type == PitType.CRYSTAL && crystalResetting) {
+            player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>Deep Crystal FFA terrain is finishing a reset — try again in 1 second!</yellow>"));
+            return;
+        }
         UUID id = player.getUniqueId();
         PitType existing = fighterPit.get(id);
         if (existing == type) {
@@ -246,6 +262,7 @@ public final class WarmupFfaManager implements Listener {
         }
         if (casualDuels != null) casualDuels.leaveQueueSilent(id);
 
+        stripLobbyItems(player);
         PlayerSnapshot snap = new PlayerSnapshot(player);
         snapshots.put(id, snap);
         data.persistSnapshot(id, snap);
@@ -494,6 +511,39 @@ public final class WarmupFfaManager implements Listener {
         crystalTracker.rollbackImmediate();
     }
 
+    private boolean isLobbyTaggedItem(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) return false;
+        PersistentDataContainer pdc = item.getItemMeta().getPersistentDataContainer();
+        return pdc.has(lobbyItemKey) || pdc.has(rulesBookKey);
+    }
+
+    private void stripLobbyItems(Player p) {
+        if (p == null) return;
+        PlayerInventory inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (isLobbyTaggedItem(inv.getItem(i))) {
+                inv.setItem(i, null);
+            }
+        }
+        ItemStack[] armor = inv.getArmorContents();
+        boolean armorChanged = false;
+        for (int i = 0; i < armor.length; i++) {
+            if (isLobbyTaggedItem(armor[i])) {
+                armor[i] = null;
+                armorChanged = true;
+            }
+        }
+        if (armorChanged) {
+            inv.setArmorContents(armor);
+        }
+        if (isLobbyTaggedItem(inv.getItemInOffHand())) {
+            inv.setItemInOffHand(null);
+        }
+        if (isLobbyTaggedItem(p.getItemOnCursor())) {
+            p.setItemOnCursor(null);
+        }
+    }
+
     private CombatBorders.Boundary pitBorderFor(PitType type, Arena arena) {
         double diameter = Math.max(16.0, arena.playableRadius() * 2.0);
         CombatBorders.Boundary existing = pitBorders.get(type);
@@ -644,25 +694,26 @@ public final class WarmupFfaManager implements Listener {
         if (pit == null) return;
         Arena arena = arenas.get(arenaId(pit));
         if (arena == null) return;
-        if (!arena.isInsideCombatBounds(to.getX(), to.getY(), to.getZ())) {
-            if (to.getY() < arena.pasteY() - 1.0) {
-                List<Location> pts = arenas.spawns(arena, "wave1");
-                if (pts.isEmpty()) pts = arenas.spawns(arena, "final");
-                if (!pts.isEmpty()) {
-                    p.setFallDistance(0f);
-                    p.teleport(pts.get(random.nextInt(pts.size())));
-                    borders.show(p, pitBorderFor(pit, arena));
-                }
-            } else {
-                double dx = to.getX() - arena.centerX();
-                double dz = to.getZ() - arena.centerZ();
-                double dist = Math.hypot(dx, dz);
-                double maxR = Math.max(10.0, arena.playableRadius() - 0.75);
-                double cx = dist > maxR && dist > 0.001 ? arena.centerX() + (dx / dist) * maxR : to.getX();
-                double cz = dist > maxR && dist > 0.001 ? arena.centerZ() + (dz / dist) * maxR : to.getZ();
-                double cy = Math.max(arena.pasteY() + 1.0, Math.min(to.getY(), arena.combatMaxY() - 0.5));
-                event.setTo(new Location(to.getWorld(), cx, cy, cz, to.getYaw(), to.getPitch()));
+        boolean sameWorld = to.getWorld() != null && to.getWorld().getName().equalsIgnoreCase(arenas.sharedWorldName());
+        if (!sameWorld || to.getY() < arena.pasteY() - 1.0) {
+            List<Location> pts = arenas.spawns(arena, "wave1");
+            if (pts.isEmpty()) pts = arenas.spawns(arena, "final");
+            if (!pts.isEmpty()) {
+                p.setFallDistance(0f);
+                p.teleport(pts.get(random.nextInt(pts.size())));
+                borders.show(p, pitBorderFor(pit, arena));
             }
+            return;
+        }
+        if (!arena.isInsideCombatBounds(to.getX(), to.getY(), to.getZ())) {
+            double dx = to.getX() - arena.centerX();
+            double dz = to.getZ() - arena.centerZ();
+            double dist = Math.hypot(dx, dz);
+            double maxR = Math.max(10.0, arena.playableRadius() - 0.75);
+            double cx = dist > maxR && dist > 0.001 ? arena.centerX() + (dx / dist) * maxR : to.getX();
+            double cz = dist > maxR && dist > 0.001 ? arena.centerZ() + (dz / dist) * maxR : to.getZ();
+            double cy = Math.max(arena.pasteY() + 1.0, Math.min(to.getY(), arena.combatMaxY() - 0.5));
+            event.setTo(new Location(to.getWorld(), cx, cy, cz, to.getYaw(), to.getPitch()));
         }
     }
 

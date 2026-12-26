@@ -1,21 +1,38 @@
 <div align="center">
 
-# Clasher Events `v3.0.0`
+# Clasher Events `v3.1.0`
 
 ### Zero-Dependency Pro Competitive PvP Tournament & Events Engine for Paper 26.2+
 
-A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — featuring **54 Mathematically Verified Pro PvP Structures (3 Flagship Hubs + 27 Main/FFA Arenas + 24 Dedicated 1v1 Duel Arenas — 3 Distinct Themes Per Mode, ZERO Holes!)**, **Next-Gen 3D Floating Trophy Holograms (`TextDisplay` + Enchanted `ItemDisplay`)**, **4 Elevated Hero Pedestal Lobby NPCs**, **Zero-GC Streaming Schematic Paster**, **Modular Admin Hub + Paginated 51-Arena Manager + Map Variant Picker**, **FFA Squads Tournaments (`Solo / Duo / Trio / Squad`)**, **Bracket Tournaments (`1v1–4v4`) with Live "Up Next" Queue**, and **Full EssentialsX / EssentialsSpawn Compatibility**.
+A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — featuring **54 Mathematically Verified Pro PvP Structures (3 Flagship Hubs + 27 Main/FFA Arenas + 24 Dedicated 1v1 Duel Arenas — 3 Distinct Themes Per Mode, ZERO Holes!)**, **Next-Gen 3D Floating Trophy Holograms (`TextDisplay` + Enchanted `ItemDisplay`)**, **10 Clickable Hero & Concierge NPCs (6 Main Lobby + 4 Tournament Hall)**, **Flush Directional Jump-Pads & Sequential 3-Checkpoint Sky-Parkour**, **Zero-GC Streaming Schematic Paster**, **Modular Admin Hub + Paginated 51-Arena Manager + Map Variant Picker**, **FFA Squads Tournaments (`Solo / Duo / Trio / Squad`)**, **Bracket Tournaments (`1v1–4v4`) with Live "Up Next" Queue**, and **Full EssentialsX / EssentialsSpawn Compatibility**.
 
 [![Build Clasher Events](https://github.com/Pranjal3125/clasher-events/actions/workflows/build.yml/badge.svg?branch=main)](https://github.com/Pranjal3125/clasher-events/actions/workflows/build.yml)
 ![Java](https://img.shields.io/badge/Java-25-ED8B00?logo=openjdk&logoColor=white)
 ![Paper](https://img.shields.io/badge/Paper-26.2%2B-38bdf8)
 ![Dependencies](https://img.shields.io/badge/Required%20Deps-Zero-10b981)
 ![Tests](https://img.shields.io/badge/JUnit%205-tests-brightgreen)
-![Release](https://img.shields.io/badge/Version-3.0.0-a855f7)
+![Release](https://img.shields.io/badge/Version-3.1.0-a855f7)
 
 [Source](https://github.com/Pranjal3125/clasher-events) · [Actions](https://github.com/Pranjal3125/clasher-events/actions/workflows/build.yml) · [Releases](https://github.com/Pranjal3125/clasher-events/releases) · [Issues](https://github.com/Pranjal3125/clasher-events/issues)
 
 </div>
+
+## What's New in v3.1.0 — Celestial Zenith Citadel, Colosseum Stadium Overhaul & Production Reliability
+
+- **Redesigned Main Spawn Lobby — "Celestial Zenith Citadel" (`lobby.schem`, `144×76×144`)**:
+  - Stepped octagonal floating sanctuary (`lobby-protection.radius: 74`) with sculpted craggy underside, 4 corner Aether Waterfalls, 4 orbiting Floating Bonsai Sky-Islets, Grand Arrival Sunburst Plaza, Monumental Triumph Torii Gate, North 3-Tier Imperial Citadel, West/East Leaderboard Pavilions, South Overlook Balcony, and Zen Koi Lotus Pools with arched spruce bridges.
+  - **6 Hero NPC Concierge Shrines**: `Join Event / Spectate / Vote`, `1v1 Duel Queue`, `Warmup FFA Pits`, `Leaderboards`, `Party Manager`, and `Kit Layout Editor`.
+  - **4 Flush Directional Jump-Pads** (`1500ms` cooldown, firework sound, cloud particles & 4s fall immunity) launching cleanly toward Parkour Start, South Overlook, and East/West Leaderboard Pavilions.
+  - **Sequential 3-Checkpoint Sky-Parkour & `/event parkour [restart]`**: Enforces `CP1 (Diamond) -> CP2 (Emerald) -> CP3 (Amethyst) -> Golden Crown Tower`, teleports back to last checkpoint on void fall without stopping the timer, and awards live Personal Bests & Server Records.
+- **Redesigned Tournament Hall — "Colosseum of Champions Esports Stadium" (`tournament-lobby.schem`, `136×68×136`)**:
+  - Sweeping 5-tier curved grandstands, **Upper VIP Spectator Mezzanine** reached via **2 Flush Jump-Pads**, suspended **4-Sided Jumbotron Cube**, 4 Corner Beacon Obelisks, North Grand Finals Briefing Stage with Crossed-Swords backdrop, 4 Curved Team Briefing Lounges, and **4 Clickable Tournament Concierge NPCs** (`Squad Manager`, `Live Bracket & Up Next`, `Kit Editor / Vote`, and `Leave Tournament`).
+  - Independent per-hub chunk isolation in `LobbyNpcManager` prevents unloaded hubs from starving live label updates.
+- **Idle Lobby Hotbar & Flicker-Free Lobby HUD (`EventHudManager.updateLobbySidebar`)**:
+  - Dedicated-server players in Main Lobby or Tournament Hall receive a 1-click Hub Hotbar (skipping `GameMode.CREATIVE`, idempotent, never overwriting SMP survival inventories when `dedicated-server-mode: false`) and a live Sidebar + Tablist showing Hub, Server Status, Online Players, Duels/FFA counts, Rank, Elo, Wins, Streak, Ping, and Parkour PB (restoring external EssentialsX/TAB boards cleanly on exit when `preserve-tab-outside-events: true`).
+- **Production Bug Fixes & Hardening**:
+  - Fixed `kitDelivered` / combat-map leaks on registration leave/quit, stale `disconnectTasks` firing across Tournament rounds, Tick-1/2 final-kill Winner Podium respawn race (exiting spectator mode cleanly onto `#1`/`#2`/`#3` podium spots), FFA Squads Tournament reconnect phase, `joinEvent` `startingArena`/`isDead`/Casual Duel guards, Sudden Death alive-count tie-breakers before damage tiebreak, Winner Podium + idle `clasher_events` block protection, snapshot sanitization (stripping `lobby-item`/`rules-book` before snapshots), Party Duel early forfeit/quit cleanup, `WarmupFfaManager` `crystalResetting` & `sameWorld` guards, `EventGui` Kit Editor `Reset Default` session bug & admin spectate pagination, `/event kiteditor <alias>` resolution, `DataStore` Elo leaderboard PvP filter, and dynamic plugin version in Discord webhooks.
+
+> **Upgrading to v3.1.0:** Replace the JAR with `clasher-events-3.1.0.jar`, restart, and run **`/ce setup refresh`** (or `/ce setup hubs`) so the redesigned Celestial Zenith Citadel, Colosseum Stadium, holograms, and 10 NPCs paste cleanly!
 
 ## What's New in v3.0.0 — Massive Pro PvP Architecture, 51 Multi-Theme Arenas & 3D Hologram Overhaul
 
@@ -213,7 +230,7 @@ Fighters see a border centered on their own arena in official events, parallel t
 
 ## Quick Start
 
-1. Download **`clasher-events-2.5.0.jar`** from [Releases](https://github.com/Pranjal3125/clasher-events/releases).
+1. Download **`clasher-events-3.1.0.jar`** from [Releases](https://github.com/Pranjal3125/clasher-events/releases).
 2. Drop it into your Paper `26.2+` server's `plugins/` folder *(WorldEdit, WorldGuard, Hologram plugins, and PlaceholderAPI are all optional!)*.
 3. Start the server and run:
    - **`/ce setup refresh`** — pastes the Flagship Imperial Lobby, Grand Tournament Hall, Winner Podium, 3D Holograms, all 8 Grand Arenas, and all 8 Dedicated 1v1 Duel Arenas!
@@ -233,7 +250,7 @@ Fighters see a border centered on their own arena in official events, parallel t
 | `/event bracket` | Open the Live Tournament Bracket & Registered Squads Viewer GUI |
 | `/event duel <player> [kit]` / `accept` / `decline` | Challenge anyone to a 1v1 in the 8 dedicated Duel Arenas |
 | `/event vote` / `/event modevote` | Open interactive Voting GUI (Mode Vote, Tournament Kit Vote, or Winner Prediction) |
-| `/event join` / `/event leave` / `/event kiteditor [kit]` | Join/leave events & customize personal kit layout GUI |
+| `/event join` / `/event leave` / `/event parkour [restart]` / `/event kiteditor [kit]` | Join/leave events, run the 3-checkpoint Sky Parkour & customize personal kit layout GUI |
 | `/event tc <msg>` *(or `@msg`)* / `/event team` | Private Team Wars / Tournament Squad chat & roster info |
 | `/event stats [player]` / `/event top [elo\|wins\|kills\|points]` | Player profile lookup & interactive Leaderboard GUI |
 
@@ -243,4 +260,4 @@ Fighters see a border centered on their own arena in official events, parallel t
 mvn clean package
 ```
 
-Runs the JUnit 5 suite (parsing all 19 `.schem` files — 8 Grand Arenas, 8 Dedicated 1v1 Duel Arenas with zero void holes, Flagship Imperial Sky Citadel Lobby, Grand Esports Tournament Hall & Winner Podium — validating every Paper 26.2 block material, verifying all spawns & skyboxes, testing `TournamentSquadManager` invites/auto-fill/Bo3 Grand Finals, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-2.7.6.jar`.
+Runs the JUnit 5 suite (parsing `.schem` files — Grand Arenas, Dedicated 1v1 Duel Arenas with zero void holes, Celestial Zenith Citadel Main Lobby, Colosseum of Champions Tournament Stadium & Winner Podium — validating Paper 26.2 block materials, spawns, skyboxes, parkour jump gaps, `TournamentSquadManager`, `PartyManager`, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-3.1.0.jar`.

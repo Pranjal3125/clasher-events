@@ -82,6 +82,7 @@ public final class DiscordWebhookNotifier {
     }
 
     private void sendEmbedAsync(String url, String title, String description, int color) {
+        String version = plugin.getPluginMeta().getVersion().replaceAll("[\\r\\n]", "");
         String json = "{"
                 + "\"username\":\"Clasher Events\","
                 + "\"embeds\":[{"
@@ -89,7 +90,7 @@ public final class DiscordWebhookNotifier {
                 + "\"description\":\"" + description + "\","
                 + "\"color\":" + color + ","
                 + "\"timestamp\":\"" + Instant.now() + "\","
-                + "\"footer\":{\"text\":\"Clasher Network • Clasher Events v2.6\"}"
+                + "\"footer\":{\"text\":\"Clasher Network • Clasher Events v" + esc(version) + "\"}"
                 + "}]"
                 + "}";
         try {
@@ -97,7 +98,7 @@ public final class DiscordWebhookNotifier {
                     .uri(URI.create(url))
                     .timeout(Duration.ofSeconds(8))
                     .header("Content-Type", "application/json")
-                    .header("User-Agent", "ClasherEvents/2.6")
+                    .header("User-Agent", "ClasherEvents/" + version)
                     .POST(HttpRequest.BodyPublishers.ofString(json))
                     .build();
             httpClient.sendAsync(req, HttpResponse.BodyHandlers.discarding())

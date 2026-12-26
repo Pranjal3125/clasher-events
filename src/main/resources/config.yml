@@ -1,5 +1,5 @@
 # ==============================================================================
-# Clasher Events v3.0.0 Configuration
+# Clasher Events v3.1.0 Configuration
 # ==============================================================================
 # Zero-dependency plug-and-play PvP tournament & events engine.
 # WorldEdit, WorldGuard, PlaceholderAPI, and EssentialsX are 100% optional!
@@ -230,7 +230,7 @@ locations:
     pitch: 0.0
 
 lobby-protection:
-  radius: 68
+  radius: 74
   catch-void-fall: true
   give-lobby-hotbar: true
   parkour-timer: true

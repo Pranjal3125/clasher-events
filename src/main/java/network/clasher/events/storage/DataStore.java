@@ -365,7 +365,16 @@ public final class DataStore {
         if (players == null) return List.of();
         List<LeaderboardEntry> entries = new ArrayList<>();
         for (String key : players.getKeys(false)) {
+            int wins = players.getInt(key + ".wins", 0);
+            int kills = players.getInt(key + ".kills", 0);
+            int deaths = players.getInt(key + ".deaths", 0);
+            if ("elo".equals(primaryKey) && wins <= 0 && kills <= 0 && deaths <= 0 && !players.contains(key + ".elo")) {
+                continue;
+            }
             int val = players.getInt(key + "." + primaryKey, primaryKey.equals("elo") ? EloCalculator.DEFAULT_ELO : 0);
+            if (("wins".equals(primaryKey) || "kills".equals(primaryKey)) && val <= 0) {
+                continue;
+            }
             int sec = players.getInt(key + "." + secondaryKey, secondaryDefault);
             String name = players.getString(key + ".name", key);
             entries.add(new LeaderboardEntry(name, val, sec));

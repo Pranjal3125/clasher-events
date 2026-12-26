@@ -29,6 +29,7 @@ import org.bukkit.Location;
 import org.bukkit.Material;
 import org.bukkit.NamespacedKey;
 import org.bukkit.OfflinePlayer;
+import org.bukkit.Particle;
 import org.bukkit.Sound;
 import org.bukkit.World;
 import org.bukkit.WorldCreator;
@@ -39,6 +40,7 @@ import org.bukkit.command.CommandSender;
 import org.bukkit.entity.Firework;
 import org.bukkit.entity.Player;
 import org.bukkit.entity.Projectile;
+import org.bukkit.util.Vector;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -102,15 +104,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 public final class EventManager implements Listener {
     private static final String PREFIX = "<gold><bold>CLASHER EVENTS</bold></gold> <dark_gray>»</dark_gray> ";
-    private static final Set<InventoryType> BLOCKED_CONTAINERS = EnumSet.of(
-            InventoryType.ENDER_CHEST,
-            InventoryType.SHULKER_BOX,
-            InventoryType.CHEST,
-            InventoryType.BARREL,
-            InventoryType.HOPPER,
-            InventoryType.DISPENSER,
-            InventoryType.DROPPER
-    );
+    private Set<InventoryType> blockedContainers;
 
     private final JavaPlugin plugin;
     private final CombatBorders borders;
@@ -192,6 +186,18 @@ public final class EventManager implements Listener {
     private final Map<UUID, Double> matchDamageDealt = new HashMap<>();
     private final List<UUID> eliminationOrder = new ArrayList<>();
     private final Map<UUID, Long> parkourStartedAt = new HashMap<>();
+    private final Map<UUID, Integer> parkourCheckpoint = new HashMap<>();
+    private final Map<UUID, Long> jumpPadCooldown = new HashMap<>();
+    private final Map<UUID, Long> jumpPadFallImmuneUntil = new HashMap<>();
+    private final Set<UUID> lobbyHudPlayers = new HashSet<>();
+
+    private final Set<UUID> podiumFirst = new HashSet<>();
+    private final Set<UUID> podiumSecond = new HashSet<>();
+    private final Set<UUID> podiumThird = new HashSet<>();
+    private Location podiumFirstLoc;
+    private Location podiumSecondLoc;
+    private Location podiumThirdLoc;
+    private Location podiumCrowdLoc;
 
     private String selectedArena = "nethpot";
     private String selectedKit = "nethpot";
@@ -1473,6 +1479,17 @@ public final class EventManager implements Listener {
         disconnectedFighters.clear();
         for (BukkitTask task : disconnectTasks.values()) task.cancel();
         disconnectTasks.clear();
+        clearPodiumTargets();
+    }
+
+    private void clearPodiumTargets() {
+        podiumFirst.clear();
+        podiumSecond.clear();
+        podiumThird.clear();
+        podiumFirstLoc = null;
+        podiumSecondLoc = null;
+        podiumThirdLoc = null;
+        podiumCrowdLoc = null;
     }
 
     // -------------------------------------------------------------------------
@@ -1518,6 +1535,7 @@ public final class EventManager implements Listener {
             player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>Wait for your player state to finish restoring, then try again.</yellow>"));
             return;
         }
+        removeLobbyHotbarAndBooks(player);
         snapshotIfNeeded(player);
         if (!player.teleport(gallery)) {
             snapshots.remove(id);
@@ -1527,6 +1545,7 @@ public final class EventManager implements Listener {
         }
         spectators.add(id);
         parkourStartedAt.remove(id);
+        parkourCheckpoint.remove(id);
         if (casualDuels != null) casualDuels.leaveQueueSilent(id);
         enterProSpectatorMode(player, null);
         player.sendMessage(FormatUtil.mm(PREFIX + "<aqua>You are spectating. Use your compass to watch a fighter, or <click:run_command:'/event leave'><yellow>click here to leave</yellow></click>.</aqua>"));
@@ -1537,6 +1556,19 @@ public final class EventManager implements Listener {
             player.sendMessage(FormatUtil.mm(PREFIX + "<red>You do not have permission to join events.</red>"));
             return;
         }
+        if (startingArena) {
+            player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>The event is starting right now — please wait a moment!</yellow>"));
+            return;
+        }
+        if (player.isDead()) {
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>You cannot join an event while dead! Respawn first.</red>"));
+            return;
+        }
+        UUID id = player.getUniqueId();
+        if (casualDuels != null && casualDuels.isInCasualDuel(id)) {
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>Finish or leave your current duel before joining the event!</red>"));
+            return;
+        }
         if (!eventOpen) {
             player.sendMessage(FormatUtil.mm(PREFIX + "<red>No event is accepting registrations right now.</red>"));
             sendEntryInvite(player);
@@ -1544,21 +1576,24 @@ public final class EventManager implements Listener {
         }
         int maxPlayers = Math.max(2, plugin.getConfig().getInt("registration.max-players", 32));
         if (eventMode == EventMode.DUEL) maxPlayers = 2;
-        if (!participants.contains(player.getUniqueId()) && participants.size() >= maxPlayers) {
+        if (!participants.contains(id) && participants.size() >= maxPlayers) {
             player.sendMessage(FormatUtil.mm(PREFIX + "<red>This event is currently full (" + maxPlayers + "/" + maxPlayers + ")!</red>"));
             return;
         }
-        if (!participants.add(player.getUniqueId())) {
+        if (!participants.add(id)) {
             player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>You are already registered for this event!</yellow>"));
             return;
         }
-        if (warmupFfa != null && warmupFfa.isInFfa(player.getUniqueId())) {
+        if (warmupFfa != null && warmupFfa.isInFfa(id)) {
             warmupFfa.leaveFfa(player, false);
         }
+        if (casualDuels != null) casualDuels.leaveQueueSilent(id);
         if (eventMode == EventMode.TOURNAMENT) {
-            squads.registerPlayer(player.getUniqueId(), player.getName());
+            squads.registerPlayer(id, player.getName());
         }
-        parkourStartedAt.remove(player.getUniqueId());
+        parkourStartedAt.remove(id);
+        parkourCheckpoint.remove(id);
+        removeLobbyHotbarAndBooks(player);
         snapshotIfNeeded(player);
         if (isDestructibleCurrentMatch()) {
             arenaManager.addArenaBuilder(selectedArena, player.getUniqueId());
@@ -1633,6 +1668,11 @@ public final class EventManager implements Listener {
         disconnectedFighters.remove(id);
         BukkitTask dc = disconnectTasks.remove(id);
         if (dc != null) dc.cancel();
+        kitDelivered.remove(id);
+        lastDamager.remove(id);
+        lastCombatAt.remove(id);
+        lastMovementAt.remove(id);
+        afkWarned.remove(id);
 
         borders.clear(player);
         if (registered) clearModifiersOnPlayer(player);
@@ -1689,6 +1729,9 @@ public final class EventManager implements Listener {
 
         if (casualDuels != null) casualDuels.leaveQueueSilent(id);
         if (warmupFfa != null && warmupFfa.isInFfa(id)) warmupFfa.leaveFfa(target, false);
+        parkourStartedAt.remove(id);
+        parkourCheckpoint.remove(id);
+        removeLobbyHotbarAndBooks(target);
         snapshotIfNeeded(target);
         participants.add(id);
         alive.add(id);
@@ -1924,24 +1967,25 @@ public final class EventManager implements Listener {
         List<Player> winners = new ArrayList<>();
         Location winnerLoc = configuredLocation("winner");
         Location crowdLoc = configuredLocation("winner-crowd");
+        clearPodiumTargets();
+        podiumFirstLoc = winnerLoc;
+        podiumCrowdLoc = crowdLoc;
         for (UUID id : eventViewers()) {
             if (Objects.equals(teams.get(id), team)) {
                 OfflinePlayer offline = Bukkit.getOfflinePlayer(id);
                 String name = offline.getName() != null ? offline.getName() : "Player";
                 data.recordWin(id, name);
                 runRewardCommands("team-winner", id, name);
+                podiumFirst.add(id);
                 Player online = Bukkit.getPlayer(id);
                 if (online != null) {
-                    online.setGameMode(GameMode.ADVENTURE);
-                    if (winnerLoc != null) online.teleport(winnerLoc);
+                    placePodiumPlayer(online, winnerLoc, true);
                     winners.add(online);
-                    playCue(online, "winner");
                 }
             } else if (crowdLoc != null) {
                 Player crowd = Bukkit.getPlayer(id);
-                if (crowd != null && crowd.isOnline() && !crowd.isDead()) {
-                    crowd.setGameMode(GameMode.ADVENTURE);
-                    crowd.teleport(crowdLoc);
+                if (crowd != null && crowd.isOnline()) {
+                    placePodiumPlayer(crowd, crowdLoc, false);
                 }
             }
         }
@@ -2643,6 +2687,9 @@ public final class EventManager implements Listener {
         Set<UUID> all = new LinkedHashSet<>(pm.teamA.members());
         all.addAll(pm.teamB.members());
         for (UUID id : all) {
+            disconnectedFighters.remove(id);
+            BukkitTask dc = disconnectTasks.remove(id);
+            if (dc != null) dc.cancel();
             alive.remove(id);
             teams.remove(id);
             parallelByPlayer.remove(id);
@@ -2823,6 +2870,9 @@ public final class EventManager implements Listener {
         matchPlayers.addAll(active.teamA().members());
         matchPlayers.addAll(active.teamB().members());
         for (UUID id : matchPlayers) {
+            disconnectedFighters.remove(id);
+            BukkitTask dc = disconnectTasks.remove(id);
+            if (dc != null) dc.cancel();
             if (!participants.contains(id)) continue;
             Player p = Bukkit.getPlayer(id);
             if (p != null) {
@@ -2939,25 +2989,29 @@ public final class EventManager implements Listener {
         Location secondLoc = podiumWorld != null ? new Location(podiumWorld, ArenaManager.WINNER_ORIGIN_X - 7.5, ArenaManager.WINNER_ORIGIN_Y + 4.0, ArenaManager.WINNER_ORIGIN_Z - 5.5, 0.0f, 0.0f) : null;
         Location thirdLoc = podiumWorld != null ? new Location(podiumWorld, ArenaManager.WINNER_ORIGIN_X + 8.5, ArenaManager.WINNER_ORIGIN_Y + 3.0, ArenaManager.WINNER_ORIGIN_Z - 5.5, 0.0f, 0.0f) : null;
 
+        clearPodiumTargets();
+        podiumFirstLoc = winnerLoc;
+        podiumSecondLoc = secondLoc;
+        podiumThirdLoc = thirdLoc;
+        podiumCrowdLoc = crowdLoc;
+
         Set<UUID> podiumIds = new HashSet<>();
         for (UUID m : champion.members()) {
             podiumIds.add(m);
+            podiumFirst.add(m);
             Player p = Bukkit.getPlayer(m);
-            if (p != null && p.isOnline() && !p.isDead()) {
-                p.setGameMode(GameMode.ADVENTURE);
-                if (winnerLoc != null) p.teleport(winnerLoc);
-                playCue(p, "winner");
+            if (p != null && p.isOnline()) {
+                placePodiumPlayer(p, winnerLoc, true);
                 celebrateList.add(p);
             }
         }
         if (squads.runnerUpTeam() != null && secondLoc != null) {
             for (UUID m : squads.runnerUpTeam().members()) {
                 podiumIds.add(m);
+                podiumSecond.add(m);
                 Player p = Bukkit.getPlayer(m);
-                if (p != null && p.isOnline() && !p.isDead()) {
-                    p.setGameMode(GameMode.ADVENTURE);
-                    p.teleport(secondLoc);
-                    playCue(p, "winner");
+                if (p != null && p.isOnline()) {
+                    placePodiumPlayer(p, secondLoc, true);
                     celebrateList.add(p);
                 }
             }
@@ -2965,11 +3019,10 @@ public final class EventManager implements Listener {
         if (squads.thirdPlaceTeam() != null && thirdLoc != null) {
             for (UUID m : squads.thirdPlaceTeam().members()) {
                 podiumIds.add(m);
+                podiumThird.add(m);
                 Player p = Bukkit.getPlayer(m);
-                if (p != null && p.isOnline() && !p.isDead()) {
-                    p.setGameMode(GameMode.ADVENTURE);
-                    p.teleport(thirdLoc);
-                    playCue(p, "winner");
+                if (p != null && p.isOnline()) {
+                    placePodiumPlayer(p, thirdLoc, true);
                     celebrateList.add(p);
                 }
             }
@@ -2978,10 +3031,8 @@ public final class EventManager implements Listener {
             for (UUID id : eventViewers()) {
                 if (podiumIds.contains(id)) continue;
                 Player crowd = Bukkit.getPlayer(id);
-                if (crowd != null && crowd.isOnline() && !crowd.isDead()) {
-                    crowd.setGameMode(GameMode.ADVENTURE);
-                    crowd.teleport(crowdLoc);
-                    playCue(crowd, "winner");
+                if (crowd != null && crowd.isOnline()) {
+                    placePodiumPlayer(crowd, crowdLoc, true);
                 }
             }
         }
@@ -3039,27 +3090,30 @@ public final class EventManager implements Listener {
         Location secondLoc = podiumWorld != null ? new Location(podiumWorld, ArenaManager.WINNER_ORIGIN_X - 7.5, ArenaManager.WINNER_ORIGIN_Y + 4.0, ArenaManager.WINNER_ORIGIN_Z - 5.5, 0.0f, 0.0f) : null;
         Location thirdLoc = podiumWorld != null ? new Location(podiumWorld, ArenaManager.WINNER_ORIGIN_X + 8.5, ArenaManager.WINNER_ORIGIN_Y + 3.0, ArenaManager.WINNER_ORIGIN_Z - 5.5, 0.0f, 0.0f) : null;
 
+        clearPodiumTargets();
+        podiumFirst.add(winnerId);
+        if (secondId != null) podiumSecond.add(secondId);
+        if (thirdId != null) podiumThird.add(thirdId);
+        podiumFirstLoc = winnerLoc;
+        podiumSecondLoc = secondLoc;
+        podiumThirdLoc = thirdLoc;
+        podiumCrowdLoc = crowdLoc;
+
         if (onlineWinner != null) {
-            onlineWinner.setGameMode(GameMode.ADVENTURE);
-            if (winnerLoc != null) onlineWinner.teleport(winnerLoc);
-            playCue(onlineWinner, "winner");
+            placePodiumPlayer(onlineWinner, winnerLoc, true);
             celebrateList.add(onlineWinner);
         }
         if (secondId != null && secondLoc != null) {
             Player p2 = Bukkit.getPlayer(secondId);
-            if (p2 != null && p2.isOnline() && !p2.isDead()) {
-                p2.setGameMode(GameMode.ADVENTURE);
-                p2.teleport(secondLoc);
-                playCue(p2, "winner");
+            if (p2 != null && p2.isOnline()) {
+                placePodiumPlayer(p2, secondLoc, true);
                 celebrateList.add(p2);
             }
         }
         if (thirdId != null && thirdLoc != null) {
             Player p3 = Bukkit.getPlayer(thirdId);
-            if (p3 != null && p3.isOnline() && !p3.isDead()) {
-                p3.setGameMode(GameMode.ADVENTURE);
-                p3.teleport(thirdLoc);
-                playCue(p3, "winner");
+            if (p3 != null && p3.isOnline()) {
+                placePodiumPlayer(p3, thirdLoc, true);
                 celebrateList.add(p3);
             }
         }
@@ -3068,15 +3122,47 @@ public final class EventManager implements Listener {
             for (UUID id : eventViewers()) {
                 if (winnerId.equals(id) || Objects.equals(secondId, id) || Objects.equals(thirdId, id)) continue;
                 Player crowd = Bukkit.getPlayer(id);
-                if (crowd != null && crowd.isOnline() && !crowd.isDead()) {
-                    crowd.setGameMode(GameMode.ADVENTURE);
-                    crowd.teleport(crowdLoc);
-                    playCue(crowd, "winner");
+                if (crowd != null && crowd.isOnline()) {
+                    placePodiumPlayer(crowd, crowdLoc, true);
                 }
             }
         }
         refreshHologramsSafe();
         scheduleCelebrationAndFinish(celebrateList, "Event finished");
+    }
+
+    private void placePodiumPlayer(Player p, Location target, boolean playWinnerCue) {
+        if (p == null || !p.isOnline()) return;
+        if (p.isDead()) {
+            p.spigot().respawn();
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                if (!celebrating || !p.isOnline()) return;
+                exitProSpectatorMode(p);
+                p.setGameMode(GameMode.ADVENTURE);
+                p.getInventory().clear();
+                if (target != null) {
+                    p.setFallDistance(0f);
+                    p.teleport(target);
+                }
+                if (playWinnerCue) playCue(p, "winner");
+            }, 3L);
+            return;
+        }
+        exitProSpectatorMode(p);
+        p.setGameMode(GameMode.ADVENTURE);
+        p.getInventory().clear();
+        if (target != null) {
+            p.setFallDistance(0f);
+            p.teleport(target);
+        }
+        if (playWinnerCue) playCue(p, "winner");
+    }
+
+    private Location resolvePodiumLocation(UUID id) {
+        if (podiumFirst.contains(id) && podiumFirstLoc != null) return podiumFirstLoc;
+        if (podiumSecond.contains(id) && podiumSecondLoc != null) return podiumSecondLoc;
+        if (podiumThird.contains(id) && podiumThirdLoc != null) return podiumThirdLoc;
+        return podiumCrowdLoc != null ? podiumCrowdLoc : configuredLocation("winner-crowd");
     }
 
     private String safePlayerName(UUID id) {
@@ -3190,8 +3276,9 @@ public final class EventManager implements Listener {
 
     private void startStatusLoop() {
         statusTask = Bukkit.getScheduler().runTaskTimer(plugin, () -> {
-            // Dynamic Operator Admin Wand sync: auto-gives in Lobby when OP, auto-removes immediately on /deop!
+            // Dynamic Operator Admin Wand sync & Idle Lobby Hotbar / Sidebar sync
             for (Player online : Bukkit.getOnlinePlayers()) {
+                syncIdleLobbyPlayer(online);
                 syncOperatorAdminTool(online);
             }
 
@@ -3199,13 +3286,18 @@ public final class EventManager implements Listener {
             if (!parkourStartedAt.isEmpty()) {
                 long nowMs = System.currentTimeMillis();
                 for (Map.Entry<UUID, Long> entry : new ArrayList<>(parkourStartedAt.entrySet())) {
-                    Player runner = Bukkit.getPlayer(entry.getKey());
-                    if (runner == null || !runner.isOnline() || alive.contains(entry.getKey())) {
-                        parkourStartedAt.remove(entry.getKey());
+                    UUID id = entry.getKey();
+                    Player runner = Bukkit.getPlayer(id);
+                    if (runner == null || !runner.isOnline() || alive.contains(id) || isSpectator(id)
+                            || (casualDuels != null && casualDuels.isInCasualDuel(id))
+                            || (warmupFfa != null && warmupFfa.isInFfa(id))) {
+                        parkourStartedAt.remove(id);
+                        parkourCheckpoint.remove(id);
                         continue;
                     }
+                    int cp = parkourCheckpoint.getOrDefault(id, 0);
                     runner.sendActionBar(FormatUtil.mm("<green><bold>🏃 PARKOUR</bold></green> <dark_gray>|</dark_gray> <yellow>"
-                            + DataStore.formatParkourTime(nowMs - entry.getValue()) + "</yellow>"));
+                            + DataStore.formatParkourTime(nowMs - entry.getValue()) + "</yellow> <dark_gray>|</dark_gray> <aqua>CP " + cp + "/3</aqua>"));
                 }
             }
 
@@ -3295,13 +3387,27 @@ public final class EventManager implements Listener {
                             broadcast("<red><bold>⚡ TOURNAMENT SUDDEN DEATH!</bold></red> <yellow>Border closing to " + (int) sdBorder + "x" + (int) sdBorder + " — Damage Tie-Breaker in " + sdTiebreak + "s!</yellow>");
                         } else if (tournamentSuddenDeathActive && ((now - tournamentSdStartedMs) / 1000L) >= sdTiebreak) {
                             TournamentSquadManager.ActiveMatchup cm = squads.currentMatchup();
-                            double dmgA = 0.0, dmgB = 0.0;
-                            for (UUID m : cm.teamA().members()) dmgA += tournamentMatchDamage.getOrDefault(m, 0.0);
-                            for (UUID m : cm.teamB().members()) dmgB += tournamentMatchDamage.getOrDefault(m, 0.0);
-                            int winId = dmgA >= dmgB ? cm.teamA().id() : cm.teamB().id();
-                            broadcast("<gold><bold>⚡ SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>Highest Damage wins ("
-                                    + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>");
-                            completeTournamentMatch(winId);
+                            int aliveA = 0, aliveB = 0;
+                            for (UUID fid : alive) {
+                                Integer side = teams.get(fid);
+                                if (side != null && side == 1) aliveA++;
+                                else if (side != null && side == 2) aliveB++;
+                            }
+                            if (aliveA != aliveB) {
+                                int winId = aliveA > aliveB ? cm.teamA().id() : cm.teamB().id();
+                                String winName = aliveA > aliveB ? cm.teamA().name() : cm.teamB().name();
+                                broadcast("<gold><bold>⚡ SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>"
+                                        + FormatUtil.escape(winName) + " wins with more surviving fighters (" + aliveA + " vs " + aliveB + ")!</yellow>");
+                                completeTournamentMatch(winId);
+                            } else {
+                                double dmgA = 0.0, dmgB = 0.0;
+                                for (UUID m : cm.teamA().members()) dmgA += tournamentMatchDamage.getOrDefault(m, 0.0);
+                                for (UUID m : cm.teamB().members()) dmgB += tournamentMatchDamage.getOrDefault(m, 0.0);
+                                int winId = dmgA >= dmgB ? cm.teamA().id() : cm.teamB().id();
+                                broadcast("<gold><bold>⚡ SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>Highest Damage wins ("
+                                        + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>");
+                                completeTournamentMatch(winId);
+                            }
                         }
                     } else if (!activeParallelMatches.isEmpty()) {
                         for (ParallelMatch pm : new ArrayList<>(activeParallelMatches)) {
@@ -3322,15 +3428,27 @@ public final class EventManager implements Listener {
                                         "<yellow>Border closing to " + (int) sdBorder + "x" + (int) sdBorder + " — Highest damage wins in " + sdTiebreak + "s!</yellow>",
                                         100, 1800, 300);
                             } else if (pm.suddenDeathActive && ((now - pm.suddenDeathStartedMs) / 1000L) >= sdTiebreak) {
-                                double dmgA = 0.0, dmgB = 0.0;
-                                for (UUID m : pm.teamA.members()) dmgA += pm.matchDamage.getOrDefault(m, 0.0);
-                                for (UUID m : pm.teamB.members()) dmgB += pm.matchDamage.getOrDefault(m, 0.0);
-                                if (dmgA >= dmgB) pm.aliveB.clear();
-                                else pm.aliveA.clear();
-                                broadcast("<gold><bold>⚡ PARALLEL SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>"
-                                        + FormatUtil.escape(dmgA >= dmgB ? pm.teamA.name() : pm.teamB.name())
-                                        + " wins by damage (" + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>");
-                                checkParallelMatchEnd(pm);
+                                int aliveA = pm.aliveA.size();
+                                int aliveB = pm.aliveB.size();
+                                if (aliveA != aliveB) {
+                                    boolean aWins = aliveA > aliveB;
+                                    if (aWins) pm.aliveB.clear();
+                                    else pm.aliveA.clear();
+                                    broadcast("<gold><bold>⚡ PARALLEL SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>"
+                                            + FormatUtil.escape(aWins ? pm.teamA.name() : pm.teamB.name())
+                                            + " wins with more surviving fighters (" + aliveA + " vs " + aliveB + ")!</yellow>");
+                                    checkParallelMatchEnd(pm);
+                                } else {
+                                    double dmgA = 0.0, dmgB = 0.0;
+                                    for (UUID m : pm.teamA.members()) dmgA += pm.matchDamage.getOrDefault(m, 0.0);
+                                    for (UUID m : pm.teamB.members()) dmgB += pm.matchDamage.getOrDefault(m, 0.0);
+                                    if (dmgA >= dmgB) pm.aliveB.clear();
+                                    else pm.aliveA.clear();
+                                    broadcast("<gold><bold>⚡ PARALLEL SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>"
+                                            + FormatUtil.escape(dmgA >= dmgB ? pm.teamA.name() : pm.teamB.name())
+                                            + " wins by damage (" + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>");
+                                    checkParallelMatchEnd(pm);
+                                }
                             }
                         }
                     }
@@ -3599,6 +3717,7 @@ public final class EventManager implements Listener {
     }
 
     private void snapshotIfNeeded(Player player) {
+        removeLobbyHotbarAndBooks(player);
         PlayerSnapshot snapshot = snapshots.computeIfAbsent(player.getUniqueId(), id -> new PlayerSnapshot(player));
         data.persistSnapshot(player.getUniqueId(), snapshot);
     }
@@ -3776,6 +3895,8 @@ public final class EventManager implements Listener {
 
     private void giveLobbyHotbar(Player player) {
         if (!plugin.getConfig().getBoolean("lobby-protection.give-lobby-hotbar", true)) return;
+        if (player.getGameMode() == GameMode.CREATIVE) return;
+        removeLobbyHotbarAndBooks(player);
         if (eventMode == EventMode.TOURNAMENT) {
             if (squads.isTeamMode()) {
                 player.getInventory().setItem(0, lobbyHotbarItem(Material.TOTEM_OF_UNDYING,
@@ -3804,6 +3925,106 @@ public final class EventManager implements Listener {
         syncOperatorAdminTool(player);
     }
 
+    private void syncIdleLobbyPlayer(Player player) {
+        if (player == null || !player.isOnline()) return;
+        UUID id = player.getUniqueId();
+        if (isInEventSession(id)
+                || (casualDuels != null && casualDuels.isInCasualDuel(id))
+                || (warmupFfa != null && warmupFfa.isInFfa(id))) {
+            lobbyHudPlayers.remove(id);
+            return;
+        }
+
+        double radius = plugin.getConfig().getDouble("lobby-protection.radius", 74.0);
+        boolean inMainLobby = isWithinHubRadius(player, "lobby", radius);
+        boolean inTourneyLobby = !inMainLobby && isWithinHubRadius(player, "tournament-lobby", radius);
+
+        if (!inMainLobby && !inTourneyLobby) {
+            boolean wasInLobbyHud = lobbyHudPlayers.remove(id);
+            if (wasInLobbyHud && (essentials == null || essentials.shouldPreserveTabOutsideEvents())) {
+                hud.clearForPlayer(player);
+            }
+            return;
+        }
+
+        if (isDedicatedServerMode()
+                && plugin.getConfig().getBoolean("lobby-protection.give-lobby-hotbar", true)
+                && !player.isDead()
+                && player.getGameMode() != GameMode.CREATIVE) {
+            giveIdleLobbyHotbar(player);
+        }
+
+        String statusMini;
+        if (eventOpen) {
+            statusMini = "<green>Event Open (" + FormatUtil.formatDuration(countdownRemaining) + ")</green>";
+        } else if (eventRunning) {
+            statusMini = "<red>Live: " + FormatUtil.escape(eventMode.displayName()) + "</red>";
+        } else if (modeVoteOpen) {
+            statusMini = "<aqua>Mode Vote (" + modeVoteRemaining + "s)</aqua>";
+        } else if (casualDuels != null && casualDuels.queuedKitOf(id) != null) {
+            statusMini = "<yellow>1v1 Queued</yellow>";
+        } else {
+            statusMini = "<gray>Idle</gray>";
+        }
+        int onlineCount = Bukkit.getOnlinePlayers().size();
+        int queuedCount = casualDuels != null ? (casualDuels.totalQueuedCount() + casualDuels.activeDuelPlayerCount()) : 0;
+        int ffaCount = warmupFfa != null ? warmupFfa.playerCount() : 0;
+        long parkourBestMs = data.parkourBestMs(id);
+
+        lobbyHudPlayers.add(id);
+        hud.updateLobbySidebar(player, inTourneyLobby, statusMini, onlineCount, queuedCount, ffaCount, parkourBestMs, data.stats(id));
+    }
+
+    private void giveIdleLobbyHotbar(Player player) {
+        if (player.getGameMode() == GameMode.CREATIVE) return;
+        String slot8Action;
+        Material slot8Mat;
+        String slot8Name;
+        if (modeVoteOpen) {
+            slot8Action = "smart-vote";
+            slot8Mat = Material.BELL;
+            slot8Name = "<aqua><bold>Vote Next Mode</bold></aqua> <gray>(Right-Click)</gray>";
+        } else if (isWatchable()) {
+            slot8Action = "spectate-live";
+            slot8Mat = Material.ENDER_EYE;
+            slot8Name = "<aqua><bold>Spectate Live Event</bold></aqua> <gray>(Right-Click)</gray>";
+        } else if (eventOpen) {
+            slot8Action = "join-event";
+            slot8Mat = Material.EMERALD;
+            slot8Name = "<green><bold>Join Event</bold></green> <gray>(Right-Click)</gray>";
+        } else {
+            slot8Action = "parkour";
+            slot8Mat = Material.FEATHER;
+            slot8Name = "<green><bold>Sky Parkour</bold></green> <gray>(Right-Click)</gray>";
+        }
+
+        var inv = player.getInventory();
+        boolean alreadySynced = "player-hub".equals(lobbyItemAction(inv.getItem(0)))
+                && "duel-queue".equals(lobbyItemAction(inv.getItem(1)))
+                && "warmup-ffa".equals(lobbyItemAction(inv.getItem(2)))
+                && "party-manager".equals(lobbyItemAction(inv.getItem(3)))
+                && "kit-editor".equals(lobbyItemAction(inv.getItem(4)))
+                && "leaderboard".equals(lobbyItemAction(inv.getItem(6)))
+                && slot8Action.equals(lobbyItemAction(inv.getItem(8)));
+        if (alreadySynced) return;
+
+        removeLobbyHotbarAndBooks(player);
+        inv.setItem(0, lobbyHotbarItem(Material.NETHER_STAR, "<gold><bold>Player Hub</bold></gold> <gray>(Right-Click)</gray>", "player-hub"));
+        inv.setItem(1, lobbyHotbarItem(Material.DIAMOND_SWORD, "<aqua><bold>1v1 Duel Queue</bold></aqua> <gray>(Right-Click)</gray>", "duel-queue"));
+        inv.setItem(2, lobbyHotbarItem(Material.RESPAWN_ANCHOR, "<red><bold>Warmup FFA Pits</bold></red> <gray>(Right-Click)</gray>", "warmup-ffa"));
+        inv.setItem(3, lobbyHotbarItem(Material.CAKE, "<light_purple><bold>Party Manager</bold></light_purple> <gray>(Right-Click)</gray>", "party-manager"));
+        inv.setItem(4, lobbyHotbarItem(Material.ANVIL, "<green><bold>Kit Editor</bold></green> <gray>(Right-Click)</gray>", "kit-editor"));
+        inv.setItem(6, lobbyHotbarItem(Material.GOLDEN_HELMET, "<gold><bold>Leaderboards</bold></gold> <gray>(Right-Click)</gray>", "leaderboard"));
+        inv.setItem(8, lobbyHotbarItem(slot8Mat, slot8Name, slot8Action));
+        syncOperatorAdminTool(player);
+    }
+
+    private boolean isWithinHubRadius(Player player, String key, double radius) {
+        Location anchor = configuredLocation(key);
+        if (anchor == null || anchor.getWorld() == null || !player.getWorld().equals(anchor.getWorld())) return false;
+        return player.getLocation().distanceSquared(anchor) <= radius * radius;
+    }
+
     private boolean isOperatorOrAdmin(Player player) {
         return player != null && (player.isOp() || player.hasPermission("clasherevents.admin"));
     }
@@ -3817,7 +4038,7 @@ public final class EventManager implements Listener {
             return false;
         }
         if (eventOpen && participants.contains(id)) return true;
-        double rad = plugin.getConfig().getDouble("lobby-protection.radius", 46.0) + 10.0;
+        double rad = plugin.getConfig().getDouble("lobby-protection.radius", 74.0) + 10.0;
         double radSq = rad * rad;
         Location loc = player.getLocation();
         for (String key : List.of("lobby", "tournament-lobby", "winner", "winner-crowd")) {
@@ -3915,12 +4136,26 @@ public final class EventManager implements Listener {
     }
 
     private void removeRulesBooks(Player player) {
+        removeLobbyHotbarAndBooks(player);
+    }
+
+    private void removeLobbyHotbarAndBooks(Player player) {
         for (int slot = 0; slot < player.getInventory().getSize(); slot++) {
             ItemStack item = player.getInventory().getItem(slot);
             if (isRulesBook(item) || lobbyItemAction(item) != null) {
                 player.getInventory().setItem(slot, null);
             }
         }
+    }
+
+    private boolean isProtectedHubArea(Player player) {
+        if (inWaitingLobby(player)) return true;
+        UUID id = player.getUniqueId();
+        if ((eventRunning && alive.contains(id)) || (casualDuels != null && casualDuels.isInCasualDuel(id))
+                || (warmupFfa != null && warmupFfa.isInFfa(id))) {
+            return false;
+        }
+        return isWithinHubRadius(player, "winner", 55.0) || isWithinHubRadius(player, "winner-crowd", 55.0);
     }
 
     private boolean inWaitingLobby(Player player) {
@@ -3935,14 +4170,14 @@ public final class EventManager implements Listener {
         }
         Location lobby = configuredLocation("lobby");
         if (lobby != null && lobby.getWorld() != null && player.getWorld().equals(lobby.getWorld())) {
-            double radius = plugin.getConfig().getDouble("lobby-protection.radius", 46.0);
+            double radius = plugin.getConfig().getDouble("lobby-protection.radius", 74.0);
             if (player.getLocation().distanceSquared(lobby) <= radius * radius) {
                 return true;
             }
         }
         Location tourneyLobby = configuredLocation("tournament-lobby");
         if (tourneyLobby != null && tourneyLobby.getWorld() != null && player.getWorld().equals(tourneyLobby.getWorld())) {
-            double radius = plugin.getConfig().getDouble("lobby-protection.radius", 46.0);
+            double radius = plugin.getConfig().getDouble("lobby-protection.radius", 74.0);
             if (player.getLocation().distanceSquared(tourneyLobby) <= radius * radius) {
                 return true;
             }
@@ -3988,10 +4223,26 @@ public final class EventManager implements Listener {
         if (!isInEventSession(player.getUniqueId()) || player.hasPermission("clasherevents.admin")) return;
         if (event.getInventory().getHolder() instanceof EventMenuHolder) return;
         if (!plugin.getConfig().getBoolean("security.block-containers-during-event", true)) return;
-        if (BLOCKED_CONTAINERS.contains(event.getInventory().getType())) {
+        if (isBlockedContainer(event.getInventory().getType())) {
             event.setCancelled(true);
             player.sendMessage(FormatUtil.mm(PREFIX + "<red>Containers and Ender Chests are locked during events.</red>"));
         }
+    }
+
+    private boolean isBlockedContainer(InventoryType type) {
+        if (type == null) return false;
+        if (blockedContainers == null) {
+            blockedContainers = EnumSet.of(
+                    InventoryType.ENDER_CHEST,
+                    InventoryType.SHULKER_BOX,
+                    InventoryType.CHEST,
+                    InventoryType.BARREL,
+                    InventoryType.HOPPER,
+                    InventoryType.DISPENSER,
+                    InventoryType.DROPPER
+            );
+        }
+        return blockedContainers.contains(type);
     }
 
     // -------------------------------------------------------------------------
@@ -4001,23 +4252,26 @@ public final class EventManager implements Listener {
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onArenaBlockBreakGuard(BlockBreakEvent event) {
         Player player = event.getPlayer();
-        if (spectators.contains(player.getUniqueId())) {
+        UUID id = player.getUniqueId();
+        if (spectators.contains(id)) {
             event.setCancelled(true);
             return;
         }
-        boolean activeFighter = eventRunning && alive.contains(player.getUniqueId());
-        if (!activeFighter && player.hasPermission("clasherevents.admin")) return;
-        if (inWaitingLobby(player)) {
+        boolean activeFighter = eventRunning && alive.contains(id);
+        boolean activeCasual = casualDuels != null && casualDuels.isInCasualDuel(id);
+        boolean activeFfa = warmupFfa != null && warmupFfa.isInFfa(id);
+        if (!activeFighter && !activeCasual && !activeFfa && player.hasPermission("clasherevents.admin")) return;
+        if (isProtectedHubArea(player)) {
             event.setCancelled(true);
             return;
         }
+        Block b = event.getBlock();
         if (activeFighter) {
             if (!isDestructibleCurrentMatch()) {
                 event.setCancelled(true);
                 return;
             }
-            Arena arena = arenaManager.get(arenaIdForPlayer(player.getUniqueId()));
-            Block b = event.getBlock();
+            Arena arena = arenaManager.get(arenaIdForPlayer(id));
             if (arena != null && plugin.getConfig().getBoolean("anti-escape.enabled", true)
                     && !arena.isInsideBuildBounds(b.getX(), b.getY(), b.getZ())) {
                 event.setCancelled(true);
@@ -4029,62 +4283,114 @@ public final class EventManager implements Listener {
                 event.setDropItems(false);
                 event.setExpToDrop(0);
             }
+            return;
+        }
+        if (!activeCasual && !activeFfa && b.getWorld().getName().equalsIgnoreCase(arenaManager.sharedWorldName())) {
+            event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onArenaBlockPlaceGuard(BlockPlaceEvent event) {
         Player player = event.getPlayer();
-        if (spectators.contains(player.getUniqueId())) {
+        UUID id = player.getUniqueId();
+        if (spectators.contains(id)) {
             event.setCancelled(true);
             return;
         }
-        boolean activeFighter = eventRunning && alive.contains(player.getUniqueId());
-        if (!activeFighter && player.hasPermission("clasherevents.admin")) return;
-        if (inWaitingLobby(player)) {
+        boolean activeFighter = eventRunning && alive.contains(id);
+        boolean activeCasual = casualDuels != null && casualDuels.isInCasualDuel(id);
+        boolean activeFfa = warmupFfa != null && warmupFfa.isInFfa(id);
+        if (!activeFighter && !activeCasual && !activeFfa && player.hasPermission("clasherevents.admin")) return;
+        if (isProtectedHubArea(player)) {
             event.setCancelled(true);
             return;
         }
+        Block b = event.getBlock();
         if (activeFighter) {
             if (!isDestructibleCurrentMatch()) {
                 event.setCancelled(true);
                 return;
             }
-            Arena arena = arenaManager.get(arenaIdForPlayer(player.getUniqueId()));
-            Block b = event.getBlock();
+            Arena arena = arenaManager.get(arenaIdForPlayer(id));
             if (arena != null && plugin.getConfig().getBoolean("anti-escape.enabled", true)
                     && !arena.isInsideBuildBounds(b.getX(), b.getY(), b.getZ())) {
                 event.setCancelled(true);
                 warnBoundary(player, "<red>You cannot build outside the arena boundary or height limit!</red>");
             }
+            return;
+        }
+        if (!activeCasual && !activeFfa && b.getWorld().getName().equalsIgnoreCase(arenaManager.sharedWorldName())) {
+            event.setCancelled(true);
         }
     }
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onArenaBucketEmptyGuard(PlayerBucketEmptyEvent event) {
         Player player = event.getPlayer();
-        if (spectators.contains(player.getUniqueId())) {
+        UUID id = player.getUniqueId();
+        if (spectators.contains(id)) {
             event.setCancelled(true);
             return;
         }
-        boolean activeFighter = eventRunning && alive.contains(player.getUniqueId());
-        if (!activeFighter && player.hasPermission("clasherevents.admin")) return;
-        if (inWaitingLobby(player)) {
+        boolean activeFighter = eventRunning && alive.contains(id);
+        boolean activeCasual = casualDuels != null && casualDuels.isInCasualDuel(id);
+        boolean activeFfa = warmupFfa != null && warmupFfa.isInFfa(id);
+        if (!activeFighter && !activeCasual && !activeFfa && player.hasPermission("clasherevents.admin")) return;
+        if (isProtectedHubArea(player)) {
             event.setCancelled(true);
             return;
         }
+        Block b = event.getBlock();
         if (activeFighter) {
             if (!isDestructibleCurrentMatch()) {
                 event.setCancelled(true);
                 return;
             }
-            Arena arena = arenaManager.get(arenaIdForPlayer(player.getUniqueId()));
-            Block b = event.getBlock();
+            Arena arena = arenaManager.get(arenaIdForPlayer(id));
             if (arena != null && plugin.getConfig().getBoolean("anti-escape.enabled", true)
                     && !arena.isInsideBuildBounds(b.getX(), b.getY(), b.getZ())) {
                 event.setCancelled(true);
                 warnBoundary(player, "<red>You cannot place liquids outside the arena boundary!</red>");
             }
+            return;
+        }
+        if (!activeCasual && !activeFfa && b.getWorld().getName().equalsIgnoreCase(arenaManager.sharedWorldName())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onArenaBucketFillGuard(PlayerBucketFillEvent event) {
+        Player player = event.getPlayer();
+        UUID id = player.getUniqueId();
+        if (spectators.contains(id)) {
+            event.setCancelled(true);
+            return;
+        }
+        boolean activeFighter = eventRunning && alive.contains(id);
+        boolean activeCasual = casualDuels != null && casualDuels.isInCasualDuel(id);
+        boolean activeFfa = warmupFfa != null && warmupFfa.isInFfa(id);
+        if (!activeFighter && !activeCasual && !activeFfa && player.hasPermission("clasherevents.admin")) return;
+        if (isProtectedHubArea(player)) {
+            event.setCancelled(true);
+            return;
+        }
+        Block b = event.getBlock();
+        if (activeFighter) {
+            if (!isDestructibleCurrentMatch()) {
+                event.setCancelled(true);
+                return;
+            }
+            Arena arena = arenaManager.get(arenaIdForPlayer(id));
+            if (arena != null && plugin.getConfig().getBoolean("anti-escape.enabled", true)
+                    && !arena.isInsideBuildBounds(b.getX(), b.getY(), b.getZ())) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+        if (!activeCasual && !activeFfa && b.getWorld().getName().equalsIgnoreCase(arenaManager.sharedWorldName())) {
+            event.setCancelled(true);
         }
     }
 
@@ -4390,8 +4696,12 @@ public final class EventManager implements Listener {
             }
         }
 
-        // 2. Catch void falls around the floating Spawn Lobby / Parkour + handle Sky Parkour Timer!
-        if (!alive.contains(id)) {
+        // 2. Catch void falls around the floating Spawn Lobby / Parkour + handle Jump-Pads & Sequential Sky-Parkour!
+        if (!alive.contains(id) && !isSpectator(id)) {
+            boolean inSharedWorld = player.getWorld().getName().equalsIgnoreCase(arenaManager.sharedWorldName());
+            if (inSharedWorld) {
+                checkLobbyJumpPadTrigger(player, to);
+            }
             Location lobby = configuredLocation("lobby");
             if (lobby != null && lobby.getWorld() != null && player.getWorld().equals(lobby.getWorld())) {
                 double dx = to.getX() - lobby.getX();
@@ -4399,16 +4709,22 @@ public final class EventManager implements Listener {
                 if (plugin.getConfig().getBoolean("lobby-protection.catch-void-fall", true)
                         && (dx * dx + dz * dz) <= 74.0 * 74.0 && to.getY() < lobby.getY() - 12.0) {
                     player.setFallDistance(0f);
-                    player.teleport(lobby);
-                    if (parkourStartedAt.remove(id) != null) {
-                        player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>Parkour run reset — back at the Event Spawn Lobby!</yellow>"));
+                    if (parkourStartedAt.containsKey(id)) {
+                        int cp = parkourCheckpoint.getOrDefault(id, 0);
+                        Location cpLoc = parkourCheckpointLocation(player.getWorld(), cp, lobby);
+                        player.teleport(cpLoc);
+                        if (cp > 0) {
+                            player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>↩ Returned to Checkpoint " + cp + "/3 (timer still running)!</yellow>"));
+                        } else {
+                            player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>↩ Returned to Lobby Spawn (parkour timer still running)!</yellow>"));
+                        }
                     } else {
+                        player.teleport(lobby);
                         player.sendMessage(FormatUtil.mm(PREFIX + "<gray>Caught your fall — back at the Event Spawn Lobby!</gray>"));
                     }
                     return;
                 }
-                if (plugin.getConfig().getBoolean("lobby-protection.parkour-timer", true)
-                        && player.getWorld().getName().equalsIgnoreCase(arenaManager.sharedWorldName())) {
+                if (plugin.getConfig().getBoolean("lobby-protection.parkour-timer", true) && inSharedWorld) {
                     checkLobbyParkourTrigger(player, to);
                 }
             }
@@ -4418,7 +4734,7 @@ public final class EventManager implements Listener {
                     && plugin.getConfig().getBoolean("lobby-protection.catch-void-fall", true)) {
                 double tdx = to.getX() - tLobby.getX();
                 double tdz = to.getZ() - tLobby.getZ();
-                if ((tdx * tdx + tdz * tdz) <= 70.0 * 70.0 && to.getY() < tLobby.getY() - 12.0) {
+                if ((tdx * tdx + tdz * tdz) <= 74.0 * 74.0 && to.getY() < tLobby.getY() - 12.0) {
                     player.setFallDistance(0f);
                     player.teleport(tLobby);
                     player.sendMessage(FormatUtil.mm(PREFIX + "<gray>Caught your fall — back inside the Grand Tournament Hall!</gray>"));
@@ -4508,25 +4824,171 @@ public final class EventManager implements Listener {
         lastMovementAt.put(id, System.currentTimeMillis());
     }
 
+    public static final Vector MAIN_JUMPPAD_PARKOUR_VEL = new Vector(0.95, 0.65, -0.75);
+    public static final Vector MAIN_JUMPPAD_OVERLOOK_VEL = new Vector(0.0, 1.05, 1.05);
+    public static final Vector MAIN_JUMPPAD_WEST_VEL = new Vector(-0.85, 0.55, 0.0);
+    public static final Vector MAIN_JUMPPAD_EAST_VEL = new Vector(0.85, 0.55, 0.0);
+    public static final Vector TOURNEY_JUMPPAD_WEST_VEL = new Vector(-1.65, 1.28, 0.0);
+    public static final Vector TOURNEY_JUMPPAD_EAST_VEL = new Vector(1.65, 1.28, 0.0);
+
+    public static Vector jumpPadVelocity(boolean tournamentLobby, int relX, int relZ) {
+        if (tournamentLobby) {
+            if (relX == -32 && relZ == 0) return TOURNEY_JUMPPAD_WEST_VEL.clone();
+            if (relX == 32 && relZ == 0) return TOURNEY_JUMPPAD_EAST_VEL.clone();
+            return null;
+        }
+        if (relX == 14 && relZ == -12) return MAIN_JUMPPAD_PARKOUR_VEL.clone();
+        if (relX == 0 && relZ == 24) return MAIN_JUMPPAD_OVERLOOK_VEL.clone();
+        if (relX == -15 && relZ == 0) return MAIN_JUMPPAD_WEST_VEL.clone();
+        if (relX == 15 && relZ == 0) return MAIN_JUMPPAD_EAST_VEL.clone();
+        return null;
+    }
+
+    private void checkLobbyJumpPadTrigger(Player player, Location to) {
+        if (player.isDead() || to.getWorld() == null) return;
+        UUID id = player.getUniqueId();
+        long now = System.currentTimeMillis();
+        Long last = jumpPadCooldown.get(id);
+        if (last != null && (now - last) < 1500L) return;
+
+        int bx = to.getBlockX();
+        int by = to.getBlockY();
+        int bz = to.getBlockZ();
+        World w = to.getWorld();
+        Vector launch = null;
+        int padY = 0;
+
+        int lx = ArenaManager.LOBBY_ORIGIN_X, ly = ArenaManager.LOBBY_ORIGIN_Y, lz = ArenaManager.LOBBY_ORIGIN_Z;
+        int tx = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_X, ty = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Y, tz = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Z;
+
+        if (by >= ly + 2 && by <= ly + 3) {
+            launch = jumpPadVelocity(false, bx - lx, bz - lz);
+            if (launch != null) padY = ly + 2;
+        }
+        if (launch == null && by >= ty + 2 && by <= ty + 3) {
+            launch = jumpPadVelocity(true, bx - tx, bz - tz);
+            if (launch != null) padY = ty + 2;
+        }
+        if (launch == null) return;
+        if (w.getBlockAt(bx, padY, bz).getType() != Material.LIGHT_WEIGHTED_PRESSURE_PLATE
+                || w.getBlockAt(bx, padY - 1, bz).getType() != Material.EMERALD_BLOCK) {
+            return;
+        }
+
+        jumpPadCooldown.put(id, now);
+        jumpPadFallImmuneUntil.put(id, now + 4000L);
+        player.setFallDistance(0f);
+        player.setVelocity(launch);
+        w.playSound(player.getLocation(), Sound.ENTITY_FIREWORK_ROCKET_LAUNCH, 0.85f, 1.15f);
+        w.spawnParticle(Particle.CLOUD, player.getLocation().add(0.0, 0.2, 0.0), 18, 0.35, 0.15, 0.35, 0.04);
+    }
+
+    private Location parkourCheckpointLocation(World world, int cp, Location fallbackLobby) {
+        int lx = ArenaManager.LOBBY_ORIGIN_X, ly = ArenaManager.LOBBY_ORIGIN_Y, lz = ArenaManager.LOBBY_ORIGIN_Z;
+        return switch (cp) {
+            case 1 -> new Location(world, lx + 48.5, ly + 10.0, lz + 12.5, 90.0f, 0.0f);
+            case 2 -> new Location(world, lx - 1.5, ly + 14.0, lz + 48.5, 135.0f, 0.0f);
+            case 3 -> new Location(world, lx - 41.5, ly + 18.0, lz - 19.5, -135.0f, 0.0f);
+            default -> fallbackLobby;
+        };
+    }
+
+    public void handleParkourCommand(Player player, boolean restart) {
+        UUID id = player.getUniqueId();
+        if (player.isDead()) {
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>You cannot enter Sky Parkour while dead! Respawn first.</red>"));
+            return;
+        }
+        if (alive.contains(id) || isSpectator(id)
+                || (eventOpen && participants.contains(id) && (eventMode == EventMode.TOURNAMENT || isUsingPerArenaWaiting()))
+                || (casualDuels != null && casualDuels.isInCasualDuel(id))
+                || (warmupFfa != null && warmupFfa.isInFfa(id))) {
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>Leave your current match or duel before starting Sky Parkour!</red>"));
+            return;
+        }
+        arenaManager.ensureLobbyReady(() -> {
+            if (!player.isOnline() || player.isDead() || alive.contains(id) || isSpectator(id)) return;
+            World w = arenaManager.getOrCreateSharedWorld(player);
+            if (w == null) return;
+            Location startLoc = new Location(w,
+                    ArenaManager.LOBBY_ORIGIN_X + 22.5,
+                    ArenaManager.LOBBY_ORIGIN_Y + 3.0,
+                    ArenaManager.LOBBY_ORIGIN_Z - 18.5,
+                    -135.0f, 0.0f);
+            player.setFallDistance(0f);
+            player.teleport(startLoc);
+            if (restart || !parkourStartedAt.containsKey(id)) {
+                parkourStartedAt.put(id, System.currentTimeMillis());
+                parkourCheckpoint.put(id, 0);
+            }
+            playCue(player, "join");
+            player.sendMessage(FormatUtil.mm(PREFIX + "<green><bold>🏃 SKY PARKOUR" + (restart ? " RESTARTED" : "") + "!</bold></green> <gray>Hit Checkpoints 1 → 2 → 3 and reach the Golden Crown Tower!</gray>"));
+        });
+    }
+
     private void checkLobbyParkourTrigger(Player player, Location to) {
         UUID id = player.getUniqueId();
         int relX = to.getBlockX() - ArenaManager.LOBBY_ORIGIN_X;
         int relY = to.getBlockY() - ArenaManager.LOBBY_ORIGIN_Y;
         int relZ = to.getBlockZ() - ArenaManager.LOBBY_ORIGIN_Z;
 
-        // Start Gold Pad: dx in 20..24, dz in -20..-17, standing at dy = 3
+        // Start Gold Pad: dx in 20..24, dz in -20..-17, dy=2 (stand dy=3)
         if (relX >= 20 && relX <= 24 && relZ >= -20 && relZ <= -17 && relY >= 2 && relY <= 4) {
             if (!parkourStartedAt.containsKey(id)) {
                 parkourStartedAt.put(id, System.currentTimeMillis());
+                parkourCheckpoint.put(id, 0);
                 playCue(player, "join");
-                player.sendMessage(FormatUtil.mm(PREFIX + "<green><bold>🏃 SKY PARKOUR STARTED!</bold></green> <gray>Reach the golden crown at the top!</gray>"));
+                player.sendMessage(FormatUtil.mm(PREFIX + "<green><bold>🏃 SKY PARKOUR STARTED!</bold></green> <gray>Hit Checkpoints 1 → 2 → 3 and reach the Golden Crown Tower!</gray>"));
             }
             return;
         }
-        // Finish Golden Crown Pad: around (10, 19, -37), standing at dy = 20..22
+
         Long started = parkourStartedAt.get(id);
-        if (started != null && Math.abs(relX - 10) <= 3 && Math.abs(relZ + 37) <= 3 && relY >= 19 && relY <= 23) {
+        if (started == null) return;
+        int cp = parkourCheckpoint.getOrDefault(id, 0);
+
+        // Checkpoint 1: dx in 46..50, dz in 10..14, dy=9 (diamond_block pad, stand dy=10)
+        if (relX >= 46 && relX <= 50 && relZ >= 10 && relZ <= 14 && relY >= 9 && relY <= 11) {
+            if (cp == 0) {
+                parkourCheckpoint.put(id, 1);
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.2f);
+                player.sendMessage(FormatUtil.mm(PREFIX + "<aqua><bold>✔ CHECKPOINT 1/3 REACHED!</bold></aqua> <gray>Next: Emerald Pad South!</gray>"));
+            }
+            return;
+        }
+
+        // Checkpoint 2: dx in -4..0, dz in 46..50, dy=13 (emerald_block pad, stand dy=14)
+        if (relX >= -4 && relX <= 0 && relZ >= 46 && relZ <= 50 && relY >= 13 && relY <= 15) {
+            if (cp == 1) {
+                parkourCheckpoint.put(id, 2);
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.4f);
+                player.sendMessage(FormatUtil.mm(PREFIX + "<green><bold>✔ CHECKPOINT 2/3 REACHED!</bold></green> <gray>Next: Amethyst Pad West!</gray>"));
+            } else if (cp < 1) {
+                warnBoundary(player, "<yellow>Reach Checkpoint 1 (Diamond Pad) first!</yellow>");
+            }
+            return;
+        }
+
+        // Checkpoint 3: dx in -44..-40, dz in -22..-18, dy=17 (amethyst_block pad, stand dy=18)
+        if (relX >= -44 && relX <= -40 && relZ >= -22 && relZ <= -18 && relY >= 17 && relY <= 19) {
+            if (cp == 2) {
+                parkourCheckpoint.put(id, 3);
+                player.playSound(player.getLocation(), Sound.BLOCK_NOTE_BLOCK_CHIME, 0.8f, 1.6f);
+                player.sendMessage(FormatUtil.mm(PREFIX + "<light_purple><bold>✔ CHECKPOINT 3/3 REACHED!</bold></light_purple> <gray>Head for the Golden Crown Tower!</gray>"));
+            } else if (cp < 2) {
+                warnBoundary(player, "<yellow>Hit Checkpoints 1 → 2 in order first!</yellow>");
+            }
+            return;
+        }
+
+        // Finish Crown Tower: dx in 22..26, dz in -40..-36, dy=19 (stand dy=20)
+        if (relX >= 22 && relX <= 26 && relZ >= -40 && relZ <= -36 && relY >= 19 && relY <= 22) {
+            if (cp < 3) {
+                warnBoundary(player, "<yellow>Hit Checkpoints 1 → 2 → 3 in order before finishing!</yellow>");
+                return;
+            }
             parkourStartedAt.remove(id);
+            parkourCheckpoint.remove(id);
             long elapsed = System.currentTimeMillis() - started;
             DataStore.ParkourResult res = data.recordParkourTime(id, player.getName(), elapsed);
             playCue(player, "winner");
@@ -4546,12 +5008,17 @@ public final class EventManager implements Listener {
     public void onLobbyDamage(EntityDamageEvent event) {
         if (!(event.getEntity() instanceof Player player)) return;
         UUID id = player.getUniqueId();
+        if (event.getCause() == EntityDamageEvent.DamageCause.FALL
+                && jumpPadFallImmuneUntil.getOrDefault(id, 0L) > System.currentTimeMillis()) {
+            event.setCancelled(true);
+            return;
+        }
         if (eventRunning && alive.contains(id) && hasModifier(EventModifier.LOW_GRAVITY)
                 && event.getCause() == EntityDamageEvent.DamageCause.FALL) {
             event.setCancelled(true);
             return;
         }
-        if (inWaitingLobby(player)
+        if (isProtectedHubArea(player)
                 || spectators.contains(id)
                 || (eventOpen && participants.contains(id) && !eventRunning)
                 || (celebrating && participants.contains(id))) {
@@ -4562,7 +5029,7 @@ public final class EventManager implements Listener {
     @EventHandler
     public void onLobbyFood(FoodLevelChangeEvent event) {
         if (event.getEntity() instanceof Player player
-                && (inWaitingLobby(player) || spectators.contains(player.getUniqueId())
+                && (isProtectedHubArea(player) || spectators.contains(player.getUniqueId())
                 || (eventOpen && participants.contains(player.getUniqueId()) && !eventRunning))) {
             event.setCancelled(true);
         }
@@ -4570,7 +5037,7 @@ public final class EventManager implements Listener {
 
     @EventHandler
     public void onLobbyDrop(PlayerDropItemEvent event) {
-        if ("admin-panel".equals(lobbyItemAction(event.getItemDrop().getItemStack()))) {
+        if (lobbyItemAction(event.getItemDrop().getItemStack()) != null) {
             event.setCancelled(true);
             return;
         }
@@ -4578,7 +5045,7 @@ public final class EventManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (!event.getPlayer().hasPermission("clasherevents.admin") && inWaitingLobby(event.getPlayer())) {
+        if (!event.getPlayer().hasPermission("clasherevents.admin") && isProtectedHubArea(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
@@ -4601,13 +5068,24 @@ public final class EventManager implements Listener {
         if (lobbyAction != null && event.getAction().isRightClick()) {
             event.setCancelled(true);
             switch (lobbyAction) {
+                case "player-hub" -> { if (gui != null) gui.openPlayerHub(player); }
+                case "duel-queue" -> { if (gui != null) gui.openDuelQueueGui(player); }
+                case "warmup-ffa" -> { if (gui != null) gui.openFfaSelectorGui(player); }
+                case "party-manager" -> { if (gui != null) gui.openPartyGui(player); }
                 case "kit-editor", "kit-preview" -> {
-                    if (gui != null && selectedKit != null && !selectedKit.isEmpty()) gui.openKitLayoutEditor(player, selectedKit);
-                    else player.sendMessage(FormatUtil.mm(PREFIX + "<yellow>No active event kit to edit right now.</yellow>"));
+                    if (gui == null) break;
+                    if ((eventOpen || eventRunning) && selectedKit != null && !selectedKit.isEmpty()) {
+                        gui.openKitLayoutEditor(player, selectedKit);
+                    } else {
+                        gui.openKitEditorSelectorGui(player);
+                    }
                 }
                 case "squad-manager" -> { if (gui != null) gui.openSquadManagerGui(player); }
                 case "bracket-viewer" -> { if (gui != null) gui.openBracketViewerGui(player); }
                 case "smart-vote", "mode-vote" -> { if (gui != null) gui.openSmartVoteGui(player); }
+                case "spectate-live" -> spectateEvent(player);
+                case "join-event" -> joinEvent(player);
+                case "parkour" -> handleParkourCommand(player, false);
                 case "spec-tp" -> { if (gui != null) gui.openSpectateGui(player); }
                 case "spec-vote" -> { if (gui != null) gui.openVoteGui(player); }
                 case "leaderboard" -> { if (gui != null) gui.openLeaderboardGui(player, "elo"); }
@@ -4620,9 +5098,14 @@ public final class EventManager implements Listener {
             event.setCancelled(true);
             return;
         }
+        if (event.getAction() == org.bukkit.event.block.Action.PHYSICAL
+                && event.getClickedBlock() != null
+                && event.getClickedBlock().getType() == Material.LIGHT_WEIGHTED_PRESSURE_PLATE) {
+            return;
+        }
         if (player.hasPermission("clasherevents.admin")) return;
         if (isRulesBook(event.getItem())) return;
-        if (inWaitingLobby(player)) {
+        if (isProtectedHubArea(player)) {
             event.setCancelled(true);
         }
     }
@@ -4633,7 +5116,7 @@ public final class EventManager implements Listener {
             event.setCancelled(true);
             return;
         }
-        if (!event.getPlayer().hasPermission("clasherevents.admin") && inWaitingLobby(event.getPlayer())) {
+        if (!event.getPlayer().hasPermission("clasherevents.admin") && isProtectedHubArea(event.getPlayer())) {
             event.setCancelled(true);
         }
     }
@@ -4646,7 +5129,7 @@ public final class EventManager implements Listener {
                 event.setCancelled(true);
                 return;
             }
-            if (!player.hasPermission("clasherevents.admin") && inWaitingLobby(player)) {
+            if (!player.hasPermission("clasherevents.admin") && isProtectedHubArea(player)) {
                 event.setCancelled(true);
             }
         }
@@ -4660,7 +5143,7 @@ public final class EventManager implements Listener {
                 event.setCancelled(true);
                 return;
             }
-            if (!player.hasPermission("clasherevents.admin") && inWaitingLobby(player)) {
+            if (!player.hasPermission("clasherevents.admin") && isProtectedHubArea(player)) {
                 event.setCancelled(true);
             }
         }
@@ -4816,12 +5299,30 @@ public final class EventManager implements Listener {
             }
             return;
         }
+        if (celebrating) {
+            Location podiumSpot = resolvePodiumLocation(id);
+            if (podiumSpot != null) event.setRespawnLocation(podiumSpot);
+            Bukkit.getScheduler().runTask(plugin, () -> {
+                if (!celebrating) return;
+                Player p = event.getPlayer();
+                if (!p.isOnline()) return;
+                exitProSpectatorMode(p);
+                p.setGameMode(GameMode.ADVENTURE);
+                p.getInventory().clear();
+                if (podiumSpot != null) {
+                    p.setFallDistance(0f);
+                    p.teleport(podiumSpot);
+                }
+            });
+            return;
+        }
         Arena arena = arenaManager.get(selectedArena);
         // Prioritize the active arena's own elevated audience gallery so spectators watch the fight live!
         Location spectator = arena != null ? arenaManager.firstSpawn(arena, "audience") : null;
         if (spectator == null) spectator = configuredLocation("spectator");
         if (spectator != null) event.setRespawnLocation(spectator);
         Bukkit.getScheduler().runTask(plugin, () -> {
+            if (celebrating) return;
             Player p = event.getPlayer();
             if (isSpectator(id)) {
                 spectators.add(id);
@@ -4852,7 +5353,7 @@ public final class EventManager implements Listener {
                     return;
                 }
                 Arena arena = arenaManager.get(arenaIdForPlayer(id));
-                String spawnPhase = eventMode == EventMode.TOURNAMENT ? "final" : phase;
+                String spawnPhase = (eventMode == EventMode.TOURNAMENT && squads.isBracketStyle()) ? "final" : phase;
                 List<Location> points = arena == null ? List.of() : arenaManager.spawns(arena, spawnPhase);
                 if (!points.isEmpty()) player.teleport(points.get(random.nextInt(points.size())));
                 player.setGameMode(GameMode.SURVIVAL);
@@ -4879,6 +5380,7 @@ public final class EventManager implements Listener {
                     spectators.remove(id);
                     if (essentials != null) essentials.restoreAfterCombat(player, ret, arenaManager.sharedWorldName());
                     player.sendMessage(FormatUtil.mm(PREFIX + "<green>Your inventory and player state were recovered from the previous event session.</green>"));
+                    syncIdleLobbyPlayer(player);
                     sendEntryInvite(player);
                 }
             });
@@ -4895,6 +5397,7 @@ public final class EventManager implements Listener {
                     if (lobby != null) {
                         player.setFallDistance(0f);
                         player.teleport(lobby);
+                        syncIdleLobbyPlayer(player);
                     }
                 }
             });
@@ -4902,6 +5405,7 @@ public final class EventManager implements Listener {
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             Player player = event.getPlayer();
             if (!player.isOnline()) return;
+            syncIdleLobbyPlayer(player);
             syncOperatorAdminTool(player);
             sendEntryInvite(player);
         }, 2L);
@@ -4912,6 +5416,10 @@ public final class EventManager implements Listener {
         UUID id = event.getPlayer().getUniqueId();
         if (essentials != null) essentials.clearTracking(id);
         parkourStartedAt.remove(id);
+        parkourCheckpoint.remove(id);
+        jumpPadCooldown.remove(id);
+        jumpPadFallImmuneUntil.remove(id);
+        lobbyHudPlayers.remove(id);
         autoCamHosts.remove(id);
         lastBoundaryWarnAt.remove(id);
         afkWarned.remove(id);
@@ -4928,6 +5436,7 @@ public final class EventManager implements Listener {
             disconnectTasks.put(id, Bukkit.getScheduler().runTaskLater(plugin, () -> {
                 disconnectTasks.remove(id);
                 disconnectedFighters.remove(id);
+                if (!alive.contains(id)) return;
                 participants.remove(id);
                 spectators.remove(id);
                 if (alive.remove(id)) {
@@ -4937,6 +5446,7 @@ public final class EventManager implements Listener {
                 }
             }, graceSec * 20L));
         } else if (eventOpen && participants.remove(id)) {
+            kitDelivered.remove(id);
             if (eventMode == EventMode.TOURNAMENT) {
                 squads.unregisterPlayer(id);
                 refreshHologramsSafe();

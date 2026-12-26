@@ -457,7 +457,7 @@ public final class ArenaManager {
             return false;
         }
 
-        int blocksPerTick = Math.max(500, plugin.getConfig().getInt("arenas.paste-blocks-per-tick", 2500));
+        int blocksPerTick = Math.max(500, plugin.getConfig().getInt("arenas.paste-blocks-per-tick", 4000));
         // Parse GZIP/NBT asynchronously off main tick thread, then apply tick-batched on main thread
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
@@ -648,7 +648,7 @@ public final class ArenaManager {
             if (onComplete != null) onComplete.run();
             return;
         }
-        int blocksPerTick = Math.max(500, plugin.getConfig().getInt("arenas.paste-blocks-per-tick", 2500));
+        int blocksPerTick = Math.max(500, plugin.getConfig().getInt("arenas.paste-blocks-per-tick", 4000));
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
                 SpongeSchematicPaster.ParsedSchematic parsed = SpongeSchematicPaster.parse(source);
@@ -710,13 +710,18 @@ public final class ArenaManager {
         List<Runnable> waiters = new ArrayList<>();
         if (onReady != null) waiters.add(onReady);
         inFlightPastes.put(pasteKey, waiters);
-        pasteStructureAsync(null, schemFile, displayName, ox, oy, oz, () -> drainPasteWaiters(pasteKey));
+        pasteStructureAsync(null, schemFile, displayName, ox, oy, oz, () -> {
+            if (plugin instanceof ClasherEventsPlugin cep) {
+                cep.refreshHolograms();
+            }
+            drainPasteWaiters(pasteKey);
+        });
     }
 
     /**
      * One-command full turnkey setup (/ce setup [refresh]): creates the shared event world, optionally refreshes
-     * bundled v2.5 architectural schematics + arenas.yml, pastes Grand Event Spawn Lobby,
-     * Champions Winner Podium, Grand Esports Tournament Hall, and all 16 arenas (8 grand + 8 dedicated 1v1 duel arenas),
+     * bundled architectural schematics + arenas.yml, pastes Grand Event Spawn Lobby,
+     * Champions Winner Podium, Grand Esports Tournament Hall, and all 51 arenas (27 Main/FFA + 24 dedicated 1v1 duel arenas),
      * configures locations, and teleports admin to Lobby!
      */
     public void runFullSetup(CommandSender sender, java.util.function.Predicate<String> inUseCheck) {

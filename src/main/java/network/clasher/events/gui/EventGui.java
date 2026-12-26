@@ -42,7 +42,7 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Clasher Events v2.8.0 Secure InventoryHolder GUI Suite:
+ * Clasher Events v3.1.0 Secure InventoryHolder GUI Suite:
  * - Delegates modular Admin Hub + 8 dedicated Admin Sub-GUIs to {@link AdminGuiPanel}
  * - Provides refined Player Event Hub, Party Manager, Match History, 1v1 Duel Queue, Warmup FFA Selector,
  *   Kit Layout Editor, Kit Preview, Live Bracket & Upcoming Fights Queue / FFA Squads Standings,
@@ -53,8 +53,12 @@ public final class EventGui implements Listener {
 
     private static final class EditorSession {
         final String kitId;
+        final Inventory inventory;
         int selectedGuiSlot = -1;
-        EditorSession(String kitId) { this.kitId = kitId; }
+        EditorSession(String kitId, Inventory inventory) {
+            this.kitId = kitId;
+            this.inventory = inventory;
+        }
     }
 
     private final ClasherEventsPlugin plugin;
@@ -1239,8 +1243,8 @@ public final class EventGui implements Listener {
         ItemStack bottomPane = pane(Material.BLACK_STAINED_GLASS_PANE);
         for (int s = 45; s < 54; s++) inv.setItem(s, bottomPane);
 
-        editorSessions.put(viewer.getUniqueId(), new EditorSession(kitId));
         viewer.openInventory(inv);
+        editorSessions.put(viewer.getUniqueId(), new EditorSession(kitId, inv));
     }
 
     private static boolean isEditableKitGuiSlot(int guiSlot) {
@@ -1500,7 +1504,11 @@ public final class EventGui implements Listener {
             }
             case "lb-tab" -> openLeaderboardGui(player, value);
             case "spec-page" -> {
-                if (events.isSpectator(player.getUniqueId())) openSpectateGui(player, Integer.parseInt(value));
+                if (events.isSpectator(player.getUniqueId()) || player.hasPermission("clasherevents.admin")) {
+                    try {
+                        openSpectateGui(player, Integer.parseInt(value));
+                    } catch (NumberFormatException ignored) {}
+                }
             }
             case "spectate" -> {
                 Player target = Bukkit.getPlayerExact(value);
@@ -1530,7 +1538,11 @@ public final class EventGui implements Listener {
     public void onClose(InventoryCloseEvent event) {
         if (event.getInventory().getHolder() instanceof EventMenuHolder holder
                 && holder.viewType() == EventMenuHolder.ViewType.KIT_EDITOR) {
-            editorSessions.remove(event.getPlayer().getUniqueId());
+            UUID uid = event.getPlayer().getUniqueId();
+            EditorSession session = editorSessions.get(uid);
+            if (session != null && session.inventory == event.getInventory()) {
+                editorSessions.remove(uid);
+            }
         }
     }
 
