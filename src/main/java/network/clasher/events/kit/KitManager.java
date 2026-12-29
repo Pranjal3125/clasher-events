@@ -161,11 +161,19 @@ public final class KitManager {
      */
     public Map<Integer, ItemStack> buildItems(YamlConfiguration kit) {
         Map<Integer, ItemStack> result = new LinkedHashMap<>();
+        if (kit == null) return result;
         List<Map<?, ?>> rows = kit.getMapList("items");
         for (Map<?, ?> row : rows) {
             Object slotObj = row.get("slot");
             Object matObj = row.get("material");
             if (!(slotObj instanceof Number slotNum) || !(matObj instanceof String matName)) continue;
+            int slot = slotNum.intValue();
+            if (slot < 0 || slot >= 36) {
+                Logger.getLogger(KitManager.class.getName()).warning(
+                        "Skipping invalid kit item slot " + slot + " for material " + matName + " (must be 0..35)"
+                );
+                continue;
+            }
             ItemStack stack = matchItem(matName);
             if (stack == null) continue;
             if (row.get("amount") instanceof Number amt) {
@@ -182,7 +190,7 @@ public final class KitManager {
                     }
                 }
             }
-            result.put(slotNum.intValue(), stack);
+            result.put(slot, stack);
         }
 
         // Optional full-inventory splash potion filler (authentic NethPot & Diamond Pot!)

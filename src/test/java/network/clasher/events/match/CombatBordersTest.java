@@ -377,4 +377,122 @@ final class CombatBordersTest {
         assertEquals(3, player.sentBorders.size());
         assertNull(player.sentBorders.get(2));
     }
+
+    @Test
+    void stopFreezesActiveShrinkAtCurrentSizeAndPushesStaticSnapshotToAllViewers() {
+        Map<WorldBorder, FakeWallState> states = new HashMap<>();
+        Supplier<WorldBorder> factory = () -> {
+            FakeWall fw = newFakeWall();
+            states.put(fw.proxy(), fw.state());
+            return fw.proxy();
+        };
+        World eventsWorld = mockWorld("clasher_events");
+        FakePlayerHarness fighter = new FakePlayerHarness(eventsWorld);
+        FakePlayerHarness spectator = new FakePlayerHarness(eventsWorld);
+        Map<UUID, Player> online = Map.of(fighter.id, fighter.proxy, spectator.id, spectator.proxy);
+        CombatBorders borders = new CombatBorders(null, factory, online::get);
+
+        Arena arena = new Arena("nethpot", "NethPot", "nethpot.schem", 0, 80, 0, null);
+        CombatBorders.Boundary border = borders.create(arena, "clasher_events", 100.0);
+        borders.show(fighter.proxy, border);
+        borders.show(spectator.proxy, border);
+
+        borders.shrink(border, 20.0, 4L); // 80 ticks (1 block/tick)
+        for (int i = 0; i < 20; i++) borders.tick(); // size is now 80.0
+        assertTrue(border.shrinking);
+
+        int fighterSentBeforeStop = fighter.sentBorders.size();
+        int spectatorSentBeforeStop = spectator.sentBorders.size();
+
+        borders.stop(border);
+
+        assertFalse(border.shrinking);
+        assertFalse(border.paused);
+        assertEquals(80.0, border.size(), 1e-6);
+        assertEquals(80.0, border.wall.getSize(), 1e-6);
+        assertEquals(fighterSentBeforeStop + 1, fighter.sentBorders.size());
+        assertEquals(spectatorSentBeforeStop + 1, spectator.sentBorders.size());
+
+        FakeWallState fighterWall = states.get(fighter.currentBorder);
+        FakeWallState spectatorWall = states.get(spectator.currentBorder);
+        assertEquals(80.0, fighterWall.size, 1e-6);
+        assertEquals(80.0, fighterWall.lerpTarget, 1e-6);
+        assertEquals(0L, fighterWall.lerpTicks);
+        assertEquals(80.0, spectatorWall.size, 1e-6);
+        assertEquals(80.0, spectatorWall.lerpTarget, 1e-6);
+        assertEquals(0L, spectatorWall.lerpTicks);
+
+        // Subsequent ticks must leave the stopped boundary frozen at 80.0
+        for (int i = 0; i < 40; i++) borders.tick();
+        assertEquals(80.0, border.size(), 1e-6);
+        assertFalse(border.shrinking);
+    }
+
+    @Test
+    void stoppingStaticOrPausedBorderLeavesShrinkingAndPausedCleared() {
+        Map<WorldBorder, FakeWallState> states = new HashMap<>();
+        Supplier<WorldBorder> factory = () -> {
+            FakeWall fw = newFakeWall();
+            states.put(fw.proxy(), fw.state());
+            return fw.proxy();
+        };
+        World eventsWorld = mockWorld("clasher_events");
+        FakePlayerHarness viewer = new FakePlayerHarness(eventsWorld);
+        CombatBorders borders = new CombatBorders(null, factory, id -> id.equals(viewer.id) ? viewer.proxy : null);
+
+        Arena arena = new Arena("sword", "Sword", "sword.schem", 0, 80, 0, null);
+        CombatBorders.Boundary staticBorder = borders.create(arena, "clasher_events", 64.0);
+        borders.show(viewer.proxy, staticBorder);
+        int sentAfterShow = viewer.sentBorders.size();
+
+        borders.stop(staticBorder);
+        assertFalse(staticBorder.shrinking);
+        assertFalse(staticBorder.paused);
+        assertEquals(64.0, staticBorder.size(), 1e-6);
+        assertEquals(sentAfterShow, viewer.sentBorders.size());
+
+        // Stopping a paused shrinking border clears both shrinking and paused and pushes static snapshot
+        borders.shrink(staticBorder, 24.0, 2L); // 40 ticks (1 block/tick)
+        for (int i = 0; i < 10; i++) borders.tick(); // size = 54.0
+        borders.setPaused(staticBorder, true);
+        assertTrue(staticBorder.paused);
+        assertTrue(staticBorder.shrinking);
+
+        int sentBeforeStop = viewer.sentBorders.size();
+        borders.stop(staticBorder);
+        assertFalse(staticBorder.shrinking);
+        assertFalse(staticBorder.paused);
+        assertEquals(54.0, staticBorder.size(), 1e-6);
+        assertEquals(sentBeforeStop + 1, viewer.sentBorders.size());
+        FakeWallState finalState = states.get(viewer.currentBorder);
+        assertEquals(54.0, finalState.size, 1e-6);
+        assertEquals(0L, finalState.lerpTicks);
+    }
+
+    @Test
+    void showingStoppedBoundaryToNewSpectatorRendersFrozenBorderSize() {
+        Map<WorldBorder, FakeWallState> states = new HashMap<>();
+        Supplier<WorldBorder> factory = () -> {
+            FakeWall fw = newFakeWall();
+            states.put(fw.proxy(), fw.state());
+            return fw.proxy();
+        };
+        World eventsWorld = mockWorld("clasher_events");
+        FakePlayerHarness lateSpectator = new FakePlayerHarness(eventsWorld);
+        CombatBorders borders = new CombatBorders(null, factory, id -> id.equals(lateSpectator.id) ? lateSpectator.proxy : null);
+
+        Arena arena = new Arena("crystal", "Crystal", "crystal.schem", 0, 80, 0, null);
+        CombatBorders.Boundary border = borders.create(arena, "clasher_events", 100.0);
+        borders.shrink(border, 20.0, 4L);
+        for (int i = 0; i < 20; i++) borders.tick(); // frozen at 80.0
+        borders.stop(border);
+
+        borders.show(lateSpectator.proxy, border);
+        assertSame(border, borders.of(lateSpectator.id));
+        assertEquals(1, lateSpectator.sentBorders.size());
+        FakeWallState rendered = states.get(lateSpectator.currentBorder);
+        assertEquals(80.0, rendered.size, 1e-6);
+        assertEquals(80.0, rendered.lerpTarget, 1e-6);
+        assertEquals(0L, rendered.lerpTicks);
+    }
 }

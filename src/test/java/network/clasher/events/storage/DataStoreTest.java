@@ -76,6 +76,49 @@ final class DataStoreTest {
                 assertEquals(1, history.size());
                 assertEquals("Alice", history.get(0).winner());
                 assertEquals("nethpot", history.get(0).arena());
+
+                reloaded.clearKitLayout(alice, "nethpot");
+                assertTrue(reloaded.kitLayout(alice, "nethpot").isEmpty());
+                assertTrue(reloaded.parkourServerRecordFormatted().contains("Alice"));
+            } finally {
+                reloaded.flushAndShutdown();
+            }
+        } finally {
+            store.flushAndShutdown();
+        }
+    }
+
+    @Test
+    void excludesParkourOnlyPlayersFromPvpLeaderboardsWhileRetainingLowEloCombatants(@TempDir Path tempDir) {
+        Logger logger = Logger.getLogger("DataStoreLeaderboardFilterTest");
+        DataStore store = new DataStore(tempDir.toFile(), logger);
+        try {
+            UUID parkourOnly = UUID.randomUUID();
+            UUID alice = UUID.randomUUID();
+            UUID bob = UUID.randomUUID();
+            UUID charlie = UUID.randomUUID();
+
+            store.recordParkourTime(parkourOnly, "ParkourRunner", 11_250L);
+            store.recordKill(alice, "Alice", bob, "Bob");
+            store.recordWin(alice, "Alice");
+            store.recordDeath(charlie, "Charlie");
+            store.flush();
+
+            DataStore reloaded = new DataStore(tempDir.toFile(), logger);
+            try {
+                List<DataStore.LeaderboardEntry> eloEntries = reloaded.topElo(10);
+                List<String> eloNames = eloEntries.stream().map(DataStore.LeaderboardEntry::name).toList();
+                assertFalse(eloNames.contains("ParkourRunner"),
+                        "Parkour-only players must be excluded from Top Elo");
+                assertEquals(List.of("Alice", "Charlie", "Bob"), eloNames,
+                        "Active PvP players including sub-1000 Elo Bob and 1-death Charlie must remain ranked");
+                assertTrue(eloEntries.get(2).value() < EloCalculator.DEFAULT_ELO);
+
+                List<String> winNames = reloaded.topWins(10).stream().map(DataStore.LeaderboardEntry::name).toList();
+                assertEquals(List.of("Alice"), winNames, "Only players with > 0 wins belong in topWins");
+
+                List<String> killNames = reloaded.topKills(10).stream().map(DataStore.LeaderboardEntry::name).toList();
+                assertEquals(List.of("Alice"), killNames, "Only players with > 0 kills belong in topKills");
             } finally {
                 reloaded.flushAndShutdown();
             }

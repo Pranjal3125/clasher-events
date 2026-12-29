@@ -457,12 +457,15 @@ public final class ArenaManager {
             return false;
         }
 
-        int blocksPerTick = Math.max(500, plugin.getConfig().getInt("arenas.paste-blocks-per-tick", 2500));
+        if (!plugin.isEnabled()) return false;
+        int blocksPerTick = Math.max(500, plugin.getConfig().getInt("arenas.paste-blocks-per-tick", 4000));
         // Parse GZIP/NBT asynchronously off main tick thread, then apply tick-batched on main thread
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
                 SpongeSchematicPaster.ParsedSchematic parsed = SpongeSchematicPaster.parse(source);
+                if (!plugin.isEnabled()) return;
                 Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!plugin.isEnabled()) return;
                     SpongeSchematicPaster.pasteBatched(
                             plugin,
                             world,
@@ -473,6 +476,7 @@ public final class ArenaManager {
                             blocksPerTick,
                             false,
                             () -> {
+                                if (!plugin.isEnabled()) return;
                                 clearArenaEntities(world, arena);
                                 ensureWorldGuardRegion(world, arena);
                                 markPasted(arena.id());
@@ -486,7 +490,9 @@ public final class ArenaManager {
                 });
             } catch (Exception ex) {
                 plugin.getLogger().severe("Schematic paste failed for " + id + ": " + ex.getMessage());
+                if (!plugin.isEnabled()) return;
                 Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!plugin.isEnabled()) return;
                     if (sender != null) {
                         sender.sendMessage(FormatUtil.mm("<red>Paste failed for " + FormatUtil.escape(id) + ": " + FormatUtil.escape(ex.getMessage()) + "</red>"));
                     }
@@ -568,6 +574,7 @@ public final class ArenaManager {
     }
 
     private void pasteNextInQueue(CommandSender sender, Deque<String> queue, int done, int total) {
+        if (!plugin.isEnabled()) return;
         String next = queue.pollFirst();
         if (next == null) {
             if (sender != null) {
@@ -576,13 +583,19 @@ public final class ArenaManager {
             return;
         }
         int nextDone = done + 1;
-        pasteArenaAsync(null, next, false, () -> {
+        boolean started = pasteArenaAsync(null, next, false, () -> {
             if (sender != null && (nextDone % 10 == 0 || nextDone == total)) {
                 sender.sendMessage(FormatUtil.mm("<gray>Arena setup progress:</gray> <gold>" + nextDone + "/" + total
                         + "</gold> <green>pasted</green> <dark_gray>(" + FormatUtil.escape(next) + ")</dark_gray>"));
             }
             pasteNextInQueue(sender, queue, nextDone, total);
         });
+        if (!started) {
+            if (sender != null) {
+                sender.sendMessage(FormatUtil.mm("<yellow>Skipped arena <gold>" + FormatUtil.escape(next) + "</gold> (missing schematic or unavailable).</yellow>"));
+            }
+            pasteNextInQueue(sender, queue, nextDone, total);
+        }
     }
 
     /**
@@ -648,23 +661,33 @@ public final class ArenaManager {
             if (onComplete != null) onComplete.run();
             return;
         }
-        int blocksPerTick = Math.max(500, plugin.getConfig().getInt("arenas.paste-blocks-per-tick", 2500));
+        if (!plugin.isEnabled()) return;
+        int blocksPerTick = Math.max(500, plugin.getConfig().getInt("arenas.paste-blocks-per-tick", 4000));
         Bukkit.getScheduler().runTaskAsynchronously(plugin, () -> {
             try {
                 SpongeSchematicPaster.ParsedSchematic parsed = SpongeSchematicPaster.parse(source);
-                Bukkit.getScheduler().runTask(plugin, () -> SpongeSchematicPaster.pasteBatched(
-                        plugin, world, parsed, ox, oy, oz, blocksPerTick, false, () -> {
-                            markPasted(schemFileName.replace(".schem", ""));
-                            if (sender != null) {
-                                sender.sendMessage(FormatUtil.mm("<green>Pasted <gold>" + FormatUtil.escape(displayName)
-                                        + "</gold> (" + parsed.nonAirBlockCount() + " blocks).</green>"));
+                if (!plugin.isEnabled()) return;
+                Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!plugin.isEnabled()) return;
+                    SpongeSchematicPaster.pasteBatched(
+                            plugin, world, parsed, ox, oy, oz, blocksPerTick, false, () -> {
+                                if (!plugin.isEnabled()) return;
+                                markPasted(schemFileName.replace(".schem", ""));
+                                if (sender != null) {
+                                    sender.sendMessage(FormatUtil.mm("<green>Pasted <gold>" + FormatUtil.escape(displayName)
+                                            + "</gold> (" + parsed.nonAirBlockCount() + " blocks).</green>"));
+                                }
+                                if (onComplete != null) onComplete.run();
                             }
-                            if (onComplete != null) onComplete.run();
-                        }
-                ));
+                    );
+                });
             } catch (Exception ex) {
                 plugin.getLogger().severe("Structure paste failed for " + schemFileName + ": " + ex.getMessage());
-                if (onComplete != null) Bukkit.getScheduler().runTask(plugin, onComplete);
+                if (!plugin.isEnabled()) return;
+                if (onComplete != null) Bukkit.getScheduler().runTask(plugin, () -> {
+                    if (!plugin.isEnabled()) return;
+                    onComplete.run();
+                });
             }
         });
     }
@@ -710,13 +733,18 @@ public final class ArenaManager {
         List<Runnable> waiters = new ArrayList<>();
         if (onReady != null) waiters.add(onReady);
         inFlightPastes.put(pasteKey, waiters);
-        pasteStructureAsync(null, schemFile, displayName, ox, oy, oz, () -> drainPasteWaiters(pasteKey));
+        pasteStructureAsync(null, schemFile, displayName, ox, oy, oz, () -> {
+            if (plugin instanceof ClasherEventsPlugin cep) {
+                cep.refreshHolograms();
+            }
+            drainPasteWaiters(pasteKey);
+        });
     }
 
     /**
      * One-command full turnkey setup (/ce setup [refresh]): creates the shared event world, optionally refreshes
-     * bundled v2.5 architectural schematics + arenas.yml, pastes Grand Event Spawn Lobby,
-     * Champions Winner Podium, Grand Esports Tournament Hall, and all 16 arenas (8 grand + 8 dedicated 1v1 duel arenas),
+     * bundled architectural schematics + arenas.yml, pastes Grand Event Spawn Lobby,
+     * Champions Winner Podium, Grand Esports Tournament Hall, and all 51 arenas (27 Main/FFA + 24 dedicated 1v1 duel arenas),
      * configures locations, and teleports admin to Lobby!
      */
     public void runFullSetup(CommandSender sender, java.util.function.Predicate<String> inUseCheck) {

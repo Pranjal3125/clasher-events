@@ -115,6 +115,9 @@ public final class SpongeSchematicPaster {
                     val |= (b & 0x7F) << shift;
                     if ((b & 0x80) == 0) break;
                     shift += 7;
+                    if (shift >= 35) {
+                        throw new IOException("VarInt too long in schematic block data");
+                    }
                 }
                 blocks[blockIdx++] = val;
             }

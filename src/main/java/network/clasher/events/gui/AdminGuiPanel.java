@@ -23,7 +23,7 @@ import java.util.Locale;
 import java.util.UUID;
 
 /**
- * Modular Executive Admin Control Center (v2.8.0):
+ * Modular Executive Admin Control Center (v3.1.0):
  * Clean Main Hub divided into dedicated Sub-GUIs for FFA Events, Duels & Team Wars,
  * Bracket Tournaments (1v1/2v2/3v3/4v4), FFA Squads Tournaments (Solo/Duo/Trio/Squad),
  * Live Match Controls, Event Modifiers, Arenas & Setup, and Server/Essentials Settings.
@@ -592,7 +592,8 @@ final class AdminGuiPanel {
 
     private void populateAdminSquadRoster(Inventory inv, boolean showSquads, String returnTab, int startSlot, int maxExclusive) {
         TournamentSquadManager sqMgr = events.squads();
-        if (!showSquads || sqMgr.allTeams().isEmpty()) {
+        List<TournamentSquadManager.TournamentTeam> allTeams = sqMgr.allTeams();
+        if (!showSquads || allTeams.isEmpty()) {
             inv.setItem(31, root.button(
                     Material.PAPER,
                     "<gray>No Active " + (returnTab.equals("ffa") ? "FFA" : "Bracket") + " Tournament</gray>",
@@ -602,8 +603,11 @@ final class AdminGuiPanel {
             ));
             return;
         }
+        boolean hasOverflow = allTeams.size() > 14;
+        int renderLimit = hasOverflow ? 13 : allTeams.size();
         int slot = startSlot;
-        for (TournamentSquadManager.TournamentTeam team : sqMgr.allTeams()) {
+        for (int i = 0; i < renderLimit; i++) {
+            TournamentSquadManager.TournamentTeam team = allTeams.get(i);
             slot = EventGui.nextInteriorSlot(slot, maxExclusive);
             if (slot < 0) break;
             List<String> lore = new ArrayList<>();
@@ -623,6 +627,22 @@ final class AdminGuiPanel {
                     lore,
                     canDisband ? "tourney-disband" : "noop",
                     returnTab + ":" + team.id()
+            ));
+        }
+        if (hasOverflow) {
+            int moreCount = allTeams.size() - 13;
+            inv.setItem(43, root.button(
+                    Material.PAPER,
+                    "<yellow><bold>+" + moreCount + " more squads</bold></yellow>",
+                    List.of(
+                            "<gray>Showing 13 of <gold>" + allTeams.size() + "</gold> registered squads.</gray>",
+                            "<gray>+" + moreCount + " more squads — use <yellow>/ce tournament teams</yellow></gray>",
+                            "<gray>or <yellow>/event bracket</yellow> to inspect all teams!</gray>",
+                            "",
+                            "<aqua>▶ Click to open Live Bracket & Squads</aqua>"
+                    ),
+                    "open-bracket",
+                    ""
             ));
         }
     }
@@ -810,7 +830,7 @@ final class AdminGuiPanel {
         // Row 1: Hub & Global Tools
         inv.setItem(10, root.button(Material.GRASS_BLOCK, "<green><bold>🌍 Full Server Setup</bold></green>", List.of(
                 "<gray>Left-Click: Paste 3 Hubs + all <gold>" + arenas.arenaIds().size() + "</gold> arenas</gray>",
-                "<yellow>Shift-Click: Refresh unlocked v3.0 builds from JAR</yellow>"
+                "<yellow>Shift-Click: Refresh unlocked v" + plugin.getPluginMeta().getVersion() + " builds from JAR</yellow>"
         ), "full-setup", ""));
         inv.setItem(11, root.button(Material.QUARTZ_BLOCK, "<gold><bold>🏛 Refresh 3 Hubs Only</bold></gold>", List.of(
                 "<gray>Re-extract & paste Lobby, Tourney Hall</gray>",
@@ -823,7 +843,7 @@ final class AdminGuiPanel {
         ), "setup-arenas-only", ""));
         inv.setItem(13, root.button(Material.ARMOR_STAND, "<gold><bold>✨ Refresh Holograms & NPCs</bold></gold>", List.of(
                 "<gray>Respawn 3D Holograms, Floating Trophies</gray>",
-                "<gray>& 4 Hero Pedestal Lobby NPCs.</gray>",
+                "<gray>& 6 Lobby + 4 Tourney Hero NPCs.</gray>",
                 "<dark_gray>Crystal Pit Auto-Reset: " + nextReset + "</dark_gray>"
         ), "refresh-holograms", ""));
         inv.setItem(14, root.button(Material.BEACON, "<yellow><bold>📍 TP: Main Lobby</bold></yellow>",

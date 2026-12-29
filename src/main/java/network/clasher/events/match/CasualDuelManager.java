@@ -14,11 +14,15 @@ import network.clasher.events.util.FormatUtil;
 import org.bukkit.Bukkit;
 import org.bukkit.GameMode;
 import org.bukkit.Location;
+import org.bukkit.NamespacedKey;
 import org.bukkit.Sound;
 import org.bukkit.attribute.Attribute;
 import org.bukkit.attribute.AttributeInstance;
 import org.bukkit.block.Block;
 import org.bukkit.entity.Player;
+import org.bukkit.inventory.ItemStack;
+import org.bukkit.inventory.PlayerInventory;
+import org.bukkit.persistence.PersistentDataContainer;
 import org.bukkit.event.EventHandler;
 import org.bukkit.event.EventPriority;
 import org.bukkit.event.Listener;
@@ -157,6 +161,8 @@ public final class CasualDuelManager implements Listener {
     private final DataStore data;
     private final EventManager events;
     private final EventHudManager hud;
+    private final NamespacedKey lobbyItemKey;
+    private final NamespacedKey rulesBookKey;
     private final PartyManager parties = new PartyManager();
     private final DuelSnapshotStore snapshotStore = new DuelSnapshotStore();
     private WarmupFfaManager warmupFfa;
@@ -189,6 +195,8 @@ public final class CasualDuelManager implements Listener {
         this.data = data;
         this.events = events;
         this.hud = hud;
+        this.lobbyItemKey = new NamespacedKey(plugin, "lobby-item");
+        this.rulesBookKey = new NamespacedKey(plugin, "rules-book");
         startDuelLoop();
     }
 
@@ -314,6 +322,10 @@ public final class CasualDuelManager implements Listener {
             player.sendMessage(FormatUtil.mm(PREFIX + "<red>1v1 Queue is paused while an official Server Event is active! Use <yellow>/event join</yellow>.</red>"));
             return;
         }
+        if (player.isDead()) {
+            player.sendMessage(FormatUtil.mm(PREFIX + "<red>You cannot queue while dead! Respawn first.</red>"));
+            return;
+        }
         UUID id = player.getUniqueId();
         if (isInCasualDuel(id) || events.isInEventSession(id)) {
             player.sendMessage(FormatUtil.mm(PREFIX + "<red>You are already in a duel or event!</red>"));
@@ -338,7 +350,7 @@ public final class CasualDuelManager implements Listener {
             queuedKitByPlayer.remove(candId);
             if (candId.equals(id)) continue;
             Player cand = Bukkit.getPlayer(candId);
-            if (cand != null && cand.isOnline() && !isInCasualDuel(candId) && !events.isInEventSession(candId)) {
+            if (cand != null && cand.isOnline() && !cand.isDead() && !isInCasualDuel(candId) && !events.isInEventSession(candId)) {
                 matchedOpponent = cand;
                 break;
             }
@@ -406,7 +418,11 @@ public final class CasualDuelManager implements Listener {
         if (!duel.aliveA.isEmpty() && !duel.aliveB.isEmpty()) {
             // Party match still has teammates fighting: restore this leaver early
             activeByPlayer.remove(id);
+            duel.sideA.remove(id);
+            duel.sideB.remove(id);
+            duel.sideTeams.remove(id);
             restoreDuelist(duel, player);
+            duel.snapshots.remove(id);
         } else {
             checkSideWin(duel);
         }
@@ -439,6 +455,14 @@ public final class CasualDuelManager implements Listener {
         }
         if (challenger.getUniqueId().equals(target.getUniqueId())) {
             challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>You cannot duel yourself!</red>"));
+            return;
+        }
+        if (challenger.isDead()) {
+            challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>You cannot send a duel request while dead! Respawn first.</red>"));
+            return;
+        }
+        if (target.isDead()) {
+            challenger.sendMessage(FormatUtil.mm(PREFIX + "<red>" + FormatUtil.escape(target.getName()) + " is currently dead and cannot be challenged.</red>"));
             return;
         }
         if (isInCasualDuel(challenger.getUniqueId()) || events.isInEventSession(challenger.getUniqueId())) {
@@ -478,6 +502,10 @@ public final class CasualDuelManager implements Listener {
             target.sendMessage(FormatUtil.mm(PREFIX + "<red>Casual duels are unavailable while an official event is active.</red>"));
             return;
         }
+        if (target.isDead()) {
+            target.sendMessage(FormatUtil.mm(PREFIX + "<red>You cannot accept a duel while dead! Respawn first.</red>"));
+            return;
+        }
         DuelRequest req = pendingByTarget.get(target.getUniqueId());
         if (req == null || System.currentTimeMillis() > req.expiresAtMs()) {
             pendingByTarget.remove(target.getUniqueId());
@@ -493,6 +521,10 @@ public final class CasualDuelManager implements Listener {
         if (optionalChallengerName != null && !optionalChallengerName.isBlank()
                 && !challenger.getName().equalsIgnoreCase(optionalChallengerName)) {
             target.sendMessage(FormatUtil.mm(PREFIX + "<red>No duel request from " + FormatUtil.escape(optionalChallengerName) + ".</red>"));
+            return;
+        }
+        if (challenger.isDead()) {
+            target.sendMessage(FormatUtil.mm(PREFIX + "<red>" + FormatUtil.escape(challenger.getName()) + " is currently dead and cannot start the duel.</red>"));
             return;
         }
         pendingByTarget.remove(target.getUniqueId());
@@ -511,12 +543,20 @@ public final class CasualDuelManager implements Listener {
                 return;
             }
             for (Player p : sideA) {
+                if (p.isDead()) {
+                    target.sendMessage(FormatUtil.mm(PARTY_PREFIX + "<red>" + FormatUtil.escape(p.getName()) + " is currently dead!</red>"));
+                    return;
+                }
                 if (isInCasualDuel(p.getUniqueId()) || events.isInEventSession(p.getUniqueId())) {
                     target.sendMessage(FormatUtil.mm(PARTY_PREFIX + "<red>" + FormatUtil.escape(p.getName()) + " is busy in another match!</red>"));
                     return;
                 }
             }
             for (Player p : sideB) {
+                if (p.isDead()) {
+                    target.sendMessage(FormatUtil.mm(PARTY_PREFIX + "<red>" + FormatUtil.escape(p.getName()) + " is currently dead!</red>"));
+                    return;
+                }
                 if (isInCasualDuel(p.getUniqueId()) || events.isInEventSession(p.getUniqueId())) {
                     target.sendMessage(FormatUtil.mm(PARTY_PREFIX + "<red>" + FormatUtil.escape(p.getName()) + " is busy in another match!</red>"));
                     return;
@@ -727,6 +767,10 @@ public final class CasualDuelManager implements Listener {
             return;
         }
         for (Player p : members) {
+            if (p.isDead()) {
+                leader.sendMessage(FormatUtil.mm(PARTY_PREFIX + "<red>" + FormatUtil.escape(p.getName()) + " is currently dead!</red>"));
+                return;
+            }
             if (isInCasualDuel(p.getUniqueId()) || events.isInEventSession(p.getUniqueId())) {
                 leader.sendMessage(FormatUtil.mm(PARTY_PREFIX + "<red>" + FormatUtil.escape(p.getName()) + " is already in a match!</red>"));
                 return;
@@ -804,6 +848,25 @@ public final class CasualDuelManager implements Listener {
                 endDuelInternal(duel, 0, "<yellow>Duel cancelled.</yellow>", true);
                 return;
             }
+            boolean allOnlineAndAlive = true;
+            for (Player p : sideAPlayers) {
+                if (p == null || !p.isOnline() || p.isDead() || activeByPlayer.get(p.getUniqueId()) != duel) {
+                    allOnlineAndAlive = false;
+                    break;
+                }
+            }
+            if (allOnlineAndAlive) {
+                for (Player p : sideBPlayers) {
+                    if (p == null || !p.isOnline() || p.isDead() || activeByPlayer.get(p.getUniqueId()) != duel) {
+                        allOnlineAndAlive = false;
+                        break;
+                    }
+                }
+            }
+            if (!allOnlineAndAlive) {
+                endDuelInternal(duel, 0, "<yellow>Duel cancelled because a player disconnected or died before start.</yellow>", true);
+                return;
+            }
             duel.tracker.startTracking(arenas.sharedWorldName(), arena);
             arenas.setArenaBuildAllowed(arenaId, duel.isDestructible());
 
@@ -858,7 +921,41 @@ public final class CasualDuelManager implements Listener {
         }
     }
 
+    private boolean isLobbyTaggedItem(ItemStack item) {
+        if (item == null || item.getType().isAir() || !item.hasItemMeta()) return false;
+        PersistentDataContainer pdc = item.getItemMeta().getPersistentDataContainer();
+        return pdc.has(lobbyItemKey) || pdc.has(rulesBookKey);
+    }
+
+    private void stripLobbyItems(Player p) {
+        if (p == null) return;
+        PlayerInventory inv = p.getInventory();
+        for (int i = 0; i < inv.getSize(); i++) {
+            if (isLobbyTaggedItem(inv.getItem(i))) {
+                inv.setItem(i, null);
+            }
+        }
+        ItemStack[] armor = inv.getArmorContents();
+        boolean armorChanged = false;
+        for (int i = 0; i < armor.length; i++) {
+            if (isLobbyTaggedItem(armor[i])) {
+                armor[i] = null;
+                armorChanged = true;
+            }
+        }
+        if (armorChanged) {
+            inv.setArmorContents(armor);
+        }
+        if (isLobbyTaggedItem(inv.getItemInOffHand())) {
+            inv.setItemInOffHand(null);
+        }
+        if (isLobbyTaggedItem(p.getItemOnCursor())) {
+            p.setItemOnCursor(null);
+        }
+    }
+
     private void prepareDuelist(ActiveDuel duel, Player p, Location spawn, Arena arena) {
+        stripLobbyItems(p);
         PlayerSnapshot snap = new PlayerSnapshot(p);
         duel.snapshots.put(p.getUniqueId(), snap);
         data.persistSnapshot(p.getUniqueId(), snap);
@@ -918,11 +1015,19 @@ public final class CasualDuelManager implements Listener {
                         long sdElapsed = (now - duel.suddenDeathStartedMs) / 1000L;
                         sdRemain = (int) Math.max(0L, sdTiebreakSec - sdElapsed);
                         if (sdElapsed >= sdTiebreakSec) {
-                            double dmgA = duel.sideDamage(duel.sideA);
-                            double dmgB = duel.sideDamage(duel.sideB);
-                            int winSide = dmgA >= dmgB ? 1 : 2;
-                            endDuelInternal(duel, winSide, "<gold><bold>⚡ SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>Highest Damage Dealt wins ("
-                                    + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>", false);
+                            int aliveA = duel.aliveA.size();
+                            int aliveB = duel.aliveB.size();
+                            if (aliveA != aliveB) {
+                                int winSide = aliveA > aliveB ? 1 : 2;
+                                endDuelInternal(duel, winSide, "<gold><bold>⚡ SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>Most surviving fighters wins ("
+                                        + aliveA + " vs " + aliveB + " alive)!</yellow>", false);
+                            } else {
+                                double dmgA = duel.sideDamage(duel.sideA);
+                                double dmgB = duel.sideDamage(duel.sideB);
+                                int winSide = dmgA >= dmgB ? 1 : 2;
+                                endDuelInternal(duel, winSide, "<gold><bold>⚡ SUDDEN DEATH TIE-BREAKER!</bold></gold> <yellow>Highest Damage Dealt wins ("
+                                        + String.format(Locale.ROOT, "%.0f", dmgA) + " vs " + String.format(Locale.ROOT, "%.0f", dmgB) + " DMG)!</yellow>", false);
+                            }
                             continue;
                         }
                     }
@@ -1190,16 +1295,22 @@ public final class CasualDuelManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDuelTeleport(PlayerTeleportEvent event) {
-        if (!GUARDED_TP.contains(event.getCause())) return;
         ActiveDuel duel = activeByPlayer.get(event.getPlayer().getUniqueId());
         if (duel == null || event.getTo() == null) return;
+        Arena arena = arenas.get(duel.arenaId);
+        if (arena == null) return;
+        boolean sameWorld = event.getTo().getWorld() != null && event.getTo().getWorld().getName().equalsIgnoreCase(arenas.sharedWorldName());
+        if (event.getCause() == PlayerTeleportEvent.TeleportCause.SPECTATE) {
+            if (!sameWorld || !arena.isInsideSpectatorBounds(event.getTo().getX(), event.getTo().getY(), event.getTo().getZ())) {
+                event.setCancelled(true);
+            }
+            return;
+        }
+        if (!GUARDED_TP.contains(event.getCause())) return;
         if (duel.graceActive) {
             event.setCancelled(true);
             return;
         }
-        Arena arena = arenas.get(duel.arenaId);
-        if (arena == null) return;
-        boolean sameWorld = event.getTo().getWorld() != null && event.getTo().getWorld().getName().equalsIgnoreCase(arenas.sharedWorldName());
         if (!sameWorld || !arena.isInsideCombatBounds(event.getTo().getX(), event.getTo().getY(), event.getTo().getZ())) {
             event.setCancelled(true);
         }
@@ -1213,23 +1324,40 @@ public final class CasualDuelManager implements Listener {
         Player p = event.getPlayer();
         ActiveDuel duel = activeByPlayer.get(p.getUniqueId());
         if (duel == null || duel.finishing) return;
-        if (!duel.aliveA.contains(p.getUniqueId()) && !duel.aliveB.contains(p.getUniqueId())) return;
         Arena arena = arenas.get(duel.arenaId);
         if (arena == null) return;
-        if (!arena.isInsideCombatBounds(to.getX(), to.getY(), to.getZ())) {
-            if (to.getY() < arena.pasteY() - 1.0) {
-                Location safe = arenas.firstSpawn(arena, "final");
-                if (safe != null) { p.setFallDistance(0f); p.teleport(safe); }
-            } else {
-                double dx = to.getX() - arena.centerX();
-                double dz = to.getZ() - arena.centerZ();
-                double dist = Math.hypot(dx, dz);
-                double maxR = Math.max(8.0, arena.playableRadius() - 0.75);
-                double cx = dist > maxR && dist > 0.001 ? arena.centerX() + (dx / dist) * maxR : to.getX();
-                double cz = dist > maxR && dist > 0.001 ? arena.centerZ() + (dz / dist) * maxR : to.getZ();
-                double cy = Math.max(arena.pasteY() + 1.0, Math.min(to.getY(), arena.combatMaxY() - 0.5));
-                event.setTo(new Location(to.getWorld(), cx, cy, cz, to.getYaw(), to.getPitch()));
+        boolean sameWorld = to.getWorld() != null && to.getWorld().getName().equalsIgnoreCase(arenas.sharedWorldName());
+        if (!duel.aliveA.contains(p.getUniqueId()) && !duel.aliveB.contains(p.getUniqueId())) {
+            if (p.isDead()) return;
+            if (!sameWorld || !arena.isInsideSpectatorBounds(to.getX(), to.getY(), to.getZ())) {
+                Location aud = arenas.firstSpawn(arena, "audience");
+                if (aud == null) aud = arenas.firstSpawn(arena, "final");
+                if (aud != null) {
+                    p.teleport(aud);
+                } else if (sameWorld) {
+                    event.setTo(event.getFrom());
+                }
             }
+            return;
+        }
+        if (!sameWorld || to.getY() < arena.pasteY() - 1.0) {
+            Location safe = arenas.firstSpawn(arena, "final");
+            if (safe == null) safe = arenas.firstSpawn(arena, "wave1");
+            if (safe != null) {
+                p.setFallDistance(0f);
+                p.teleport(safe);
+            }
+            return;
+        }
+        if (!arena.isInsideCombatBounds(to.getX(), to.getY(), to.getZ())) {
+            double dx = to.getX() - arena.centerX();
+            double dz = to.getZ() - arena.centerZ();
+            double dist = Math.hypot(dx, dz);
+            double maxR = Math.max(8.0, arena.playableRadius() - 0.75);
+            double cx = dist > maxR && dist > 0.001 ? arena.centerX() + (dx / dist) * maxR : to.getX();
+            double cz = dist > maxR && dist > 0.001 ? arena.centerZ() + (dz / dist) * maxR : to.getZ();
+            double cy = Math.max(arena.pasteY() + 1.0, Math.min(to.getY(), arena.combatMaxY() - 0.5));
+            event.setTo(new Location(to.getWorld(), cx, cy, cz, to.getYaw(), to.getPitch()));
         }
     }
 
@@ -1262,6 +1390,17 @@ public final class CasualDuelManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
     public void onDuelBucket(PlayerBucketEmptyEvent event) {
+        ActiveDuel duel = activeByPlayer.get(event.getPlayer().getUniqueId());
+        if (duel == null) return;
+        Arena arena = arenas.get(duel.arenaId);
+        Block b = event.getBlock();
+        if (!duel.isDestructible() || arena == null || !arena.isInsideBuildBounds(b.getX(), b.getY(), b.getZ())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDuelBucketFill(PlayerBucketFillEvent event) {
         ActiveDuel duel = activeByPlayer.get(event.getPlayer().getUniqueId());
         if (duel == null) return;
         Arena arena = arenas.get(duel.arenaId);
@@ -1388,9 +1527,11 @@ public final class CasualDuelManager implements Listener {
         event.setKeepInventory(true);
         event.setKeepLevel(true);
 
-        borders.clear(victim);
         duel.aliveA.remove(id);
         duel.aliveB.remove(id);
+        if (duel.aliveA.isEmpty() || duel.aliveB.isEmpty()) {
+            borders.clear(victim);
+        }
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (victim.isOnline() && victim.isDead()) victim.spigot().respawn();
@@ -1437,6 +1578,9 @@ public final class CasualDuelManager implements Listener {
                 if (p.isOnline() && activeByPlayer.containsKey(id)) {
                     p.getInventory().clear();
                     p.setGameMode(GameMode.SPECTATOR);
+                    if (active.border != null && !active.finishing) {
+                        borders.show(p, active.border);
+                    }
                 }
             });
             return;
@@ -1455,6 +1599,7 @@ public final class CasualDuelManager implements Listener {
                     Location ret = plugin.getConfig().getBoolean("dedicated-server-mode", true) ? events.lobbyLocation() : null;
                     fresh.restore(p, ret);
                     data.removePersistedSnapshot(id);
+                    if (essentials != null) essentials.restoreAfterCombat(p, ret, arenas.sharedWorldName());
                 }
             }
         });
@@ -1464,15 +1609,26 @@ public final class CasualDuelManager implements Listener {
     public void onDuelQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         if (essentials != null) essentials.clearTracking(id);
+        long nowMs = System.currentTimeMillis();
         pendingByTarget.remove(id);
+        pendingByTarget.values().removeIf(req -> req.challenger().equals(id) || nowMs > req.expiresAtMs());
         leaveQueueSilent(id);
         parties.handleDisconnect(id);
         ActiveDuel duel = activeByPlayer.get(id);
         if (duel != null) {
             borders.clear(event.getPlayer());
+            hud.clearForPlayer(event.getPlayer());
             duel.aliveA.remove(id);
             duel.aliveB.remove(id);
-            checkSideWin(duel);
+            if (!duel.aliveA.isEmpty() && !duel.aliveB.isEmpty()) {
+                activeByPlayer.remove(id);
+                duel.sideA.remove(id);
+                duel.sideB.remove(id);
+                duel.sideTeams.remove(id);
+                duel.snapshots.remove(id);
+            } else {
+                checkSideWin(duel);
+            }
         }
     }
 }

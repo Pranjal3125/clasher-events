@@ -26,8 +26,8 @@ import java.io.File;
 import java.util.List;
 
 /**
- * Clasher Events v2.0 entry point. Wires bundled assets, async atomic persistence,
- * void world & zero-dependency Sponge schematic paster, tick-batched rollback,
+ * Clasher Events v3.1.0 entry point. Wires bundled assets, async atomic persistence,
+ * void/flat world & zero-dependency Sponge schematic paster, tick-batched rollback,
  * live HUD, auto-scheduler, Discord webhooks, optional PlaceholderAPI, GUIs, and commands.
  */
 public final class ClasherEventsPlugin extends JavaPlugin {
@@ -175,7 +175,7 @@ public final class ClasherEventsPlugin extends JavaPlugin {
         scheduler.start();
         lobbyNpcs.start();
 
-        // Spawn/refresh 3D Lobby, Tournament Hall & Winner Podium holograms + 4 Clickable Lobby NPCs cleanly!
+        // Spawn/refresh 3D Lobby, Tournament Hall & Winner Podium holograms + 10 Clickable Lobby & Tournament NPCs cleanly!
         Bukkit.getScheduler().runTaskLater(this, this::refreshHolograms, 20L);
 
         if (Bukkit.getPluginManager().isPluginEnabled("PlaceholderAPI")) {

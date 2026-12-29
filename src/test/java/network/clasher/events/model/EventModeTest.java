@@ -1,10 +1,43 @@
 package network.clasher.events.model;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.*;
 
 final class EventModeTest {
+
+    @ParameterizedTest
+    @CsvSource({
+            "nethpot, NETHPOT, nethpot",
+            "axe, AXE_SHIELD, axe-shield",
+            "axe-shield, AXE_SHIELD, axe-shield",
+            "build-uhc, BUILD_UHC, build-uhc",
+            "sword, SWORD, sword",
+            "uhc, UHC, uhc",
+            "crystal, CRYSTAL, crystal",
+            "crystal-flat, CRYSTAL, crystal",
+            "crystal-ffa, CRYSTAL_FFA, crystal",
+            "crystal-terrain, CRYSTAL_FFA, crystal",
+            "crystal-pit, CRYSTAL_FFA, crystal",
+            "deep-crystal, CRYSTAL_FFA, crystal",
+            "smp, SMP, smp",
+            "diamond-pot, DIAMOND_POT, diamond-pot",
+            "dia-pot, DIAMOND_POT, diamond-pot",
+            "team-wars, TEAM_WARS, smp",
+            "teams, TEAM_WARS, smp",
+            "duel, DUEL, sword",
+            "1v1, DUEL, sword",
+            "tournament, TOURNAMENT, sword",
+            "tourney, TOURNAMENT, sword",
+            "'  DIA-POT  ', DIAMOND_POT, diamond-pot"
+    })
+    void resolvesKitEditorAndModeAliasesAccurately(String rawInput, EventMode expectedMode, String expectedDefaultKit) {
+        EventMode resolved = EventMode.fromInput(rawInput).orElseThrow();
+        assertEquals(expectedMode, resolved);
+        assertEquals(expectedDefaultKit, resolved.defaultKitId());
+    }
 
     @Test
     void parsesAllModesAndAliases() {

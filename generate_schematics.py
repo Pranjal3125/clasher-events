@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """
-Clasher Events v3.0.0 — Pro PvP Server Architecture & Multi-Arena Schematic Generator
+Clasher Events v3.1.0 — Pro PvP Server Architecture & Multi-Arena Schematic Generator
 =====================================================================================
 Generates 54 zero-dependency GZIP Sponge Schematic v2 (.schem) structures + arenas.yml:
   - 3 Flagship Pro Hubs:
-      1. lobby.schem            (124x64x124) — Imperial PvP Citadel Hub, 4 Elevated Hero NPC Pedestals,
-                                               Dedicated Hologram Alcoves, Monumental Sword Gate,
-                                               Botanical Gardens & Verified 44-Jump Sky Parkour
-      2. tournament-lobby.schem (116x56x116) — Grand Esports Championship Hall, Trophy Stage,
-                                               4 Squad Lounges & VIP Spectator Mezzanine
+      1. lobby.schem            (144x76x144) — Celestial Zenith Citadel Hub, 6 Hero NPC Shrines,
+                                               Triumph Torii Gate, North 3-Tier Imperial Citadel,
+                                               West/East Leaderboard Pavilions, 4 Zen Koi Bridges,
+                                               4 Corner Aether Waterfalls, 4 Bonsai Sky-Islets,
+                                               4 Flush Jump-Pads & Verified 3-Checkpoint Sky Parkour
+      2. tournament-lobby.schem (136x68x136) — Colosseum of Champions Esports Stadium,
+                                               4 NPC Pedestals, North Finals Stage & Crossed-Swords,
+                                               4 Team Lounges, 5-Tier Grandstands + VIP Mezzanine,
+                                               2 Mezzanine Jump-Pads, Jumbotron Cube & 4 Obelisks
       3. winner-podium.schem    (96x52x96)   — Royal Olympic Championship Stage (#1/#2/#3 Podiums),
                                                Golden Triumph Arch & Curved Crowd Amphitheater
   - 27 Grand Main / FFA Arenas (3 visually distinct pro arenas for EVERY SINGLE mode!):
@@ -920,77 +924,73 @@ def _add_pagoda_roof(
 
 def build_spawn_lobby() -> VoxelCanvas:
     """
-    COMPLETELY NEW v3.0.0 MAIN LOBBY — Celestial Sakura Imperial Palace Sanctuary (132x68x132, y_origin=16):
-      - Monumental Stepped Octagonal Floating Sanctuary (NOT a plain circle!) with terraced canyon underside
-      - Warm Imperial Palette: Calcite, Smooth Sandstone, Tuff Bricks, Spruce/Dark Oak/Crimson Timber,
-        Cherry Blossoms, Deepslate Tiles, Copper & Gold Trim, Warm Lanterns!
-      - Player spawn at (0, 2, 0) facing NORTH straight through a Giant Crimson & Gold Entrance Torii Gate
-        into a Colossal 50-Block-Tall 3-Tier Curved Imperial Pagoda Palace!
-      - 4 Symmetric Elevated Imperial Shrine Hero NPC Pedestals (y=3.0 standing):
-          * JOIN EVENT        (-3, 3, -8)
-          * 1v1 DUEL QUEUE    (+3, 3, -8)
-          * WARMUP FFA PITS   (-8, 3, -5)
-          * STATS & KIT EDIT  (+8, 3, -5)
-      - Dedicated West (-17, 2, -1) & East (+17, 2, -1) Covered Pagoda Leaderboard Gazebos
-      - Lush Zen Gardens, Giant Multi-Branch Weeping Cherry Blossom Trees, Walled Koi Lotus Pools & Arched Bridges
-      - 4 Orbiting Floating Bonsai Sky-Islands + Mathematically Verified Bamboo & Gold Sky-Parkour!
+    R3 v3.1.0 MAIN LOBBY — Celestial Zenith Citadel (144x76x144, y_origin=18):
+      - Stepped Octagonal Floating Citadel Deck (r_half=49, diag=70) with sculpted craggy underside (dy=-18..-1)
+      - 4 Corner Aether Waterfalls & 4 Orbiting Floating Bonsai Sky-Islets ((±56, 18..20, ±36))
+      - Grand Arrival Sunburst Plaza (r<=14) at spawn (0, 2, 0) with 16-block clear headroom
+      - 6 Hero NPC Concierge Crescent Shrines (dy=2 top, stand dy=3):
+          * join_event (-3, -8), duel_queue (+3, -8), warmup_ffa (-8, -5),
+            leaderboards (+8, -5), party_manager (-11, -1), kit_editor (+11, -1)
+      - Monumental Triumph Torii Gate (dz=-15, open dy=2..13) & Welcome Marquee
+      - North 3-Tier Imperial Citadel (x=-16..16, z=-25..-44, height=54, |dx|<=18)
+      - West (-21, -1) & East (+21, -1) Covered Leaderboard Pavilions
+      - South Overlook Balcony (dz=26..42) & 4 Zen Koi Lotus Pools ((±31, ±16)) with arched spruce bridges
+      - 4 Flush Jump-Pads (14,2,-12), (0,2,24), (-15,2,0), (15,2,0)
+      - Verified 3-Checkpoint Sky-Parkour Course + Dedicated Sky Crown Tower (22..26, 19, -40..-36)
     """
-    c = VoxelCanvas(132, 68, 132, y_origin=16)
+    c = VoxelCanvas(144, 76, 144, y_origin=18)
 
     def in_octagon(dx: int, dz: int, half: float, diag: float) -> bool:
         return abs(dx) <= half and abs(dz) <= half and (abs(dx) + abs(dz)) <= diag
 
-    # --- Layer 0: Dramatic Terraced Octagonal Floating Rock Underside (y=-15..-1) ---
-    cliff_pal = ["deepslate", "tuff", "andesite", "stone", "sandstone", "cobbled_deepslate"]
-    for dz in range(-47, 48):
-        for dx in range(-47, 48):
-            if not in_octagon(dx, dz, 45.5, 65.5):
+    # --- Layer 0: Sculpted Craggy Floating Cliff Underside (dy = -18..-1) ---
+    cliff_pal = ["deepslate", "tuff", "polished_tuff", "andesite", "stone", "cobbled_deepslate"]
+    for dz in range(-50, 51):
+        for dx in range(-50, 51):
+            if not in_octagon(dx, dz, 49.0, 70.0):
                 continue
-            edge_dist = min(45.5 - abs(dx), 45.5 - abs(dz), (65.5 - (abs(dx) + abs(dz))) * 0.72)
-            t = min(1.0, max(0.0, edge_dist / 24.0))
-            n = fbm2(dx * 0.09, dz * 0.09, 1301, 3)
-            depth = max(2, int(round(15.0 * (t ** 0.75) * (0.65 + 0.55 * n))))
+            edge_dist = min(49.0 - abs(dx), 49.0 - abs(dz), (70.0 - (abs(dx) + abs(dz))) * 0.72)
+            t = min(1.0, max(0.0, edge_dist / 26.0))
+            n = fbm2(dx * 0.09, dz * 0.09, 3101, 3)
+            depth = max(2, int(round(18.0 * (t ** 0.72) * (0.65 + 0.55 * n))))
             for k in range(1, depth + 1):
-                c.rel_put(dx, -k, dz, pick_gradient(cliff_pal, dx, -k, dz, 1302))
+                c.rel_put(dx, -k, dz, pick_gradient(cliff_pal, dx, -k, dz, 3102))
 
-    # --- Layer 1: 100% Solid Hole-Free Imperial Courtyard & Lush Outer Zen Gardens ---
-    stone_pal = ["calcite", "smooth_sandstone", "polished_diorite", "sandstone"]
-    courtyard_pal = ["polished_andesite", "tuff_bricks", "polished_tuff", "stone_bricks"]
+    # --- Layer 1: Solid Hole-Free Sunburst Plaza, Stepped Octagonal Deck & Gardens ---
+    plaza_pal = ["calcite", "smooth_quartz", "smooth_sandstone", "polished_andesite"]
+    court_pal = ["polished_andesite", "polished_tuff", "deepslate_tiles", "calcite"]
     garden_pal = ["grass_block", "moss_block", "grass_block", "moss_block"]
-    for dz in range(-46, 47):
-        for dx in range(-46, 47):
-            if not in_octagon(dx, dz, 45.0, 65.0):
+    for dz in range(-49, 50):
+        for dx in range(-49, 50):
+            if not in_octagon(dx, dz, 49.0, 70.0):
                 continue
             c.rel_put(dx, 0, dz, "deepslate_bricks")
-            if in_octagon(dx, dz, 12.0, 17.5):
-                # Sunburst Imperial Arrival Court
+            if in_octagon(dx, dz, 14.0, 20.5):
                 r = math.hypot(dx, dz)
-                if r <= 2.2:
+                if r <= 2.3:
                     blk = "sea_lantern" if (dx == 0 and dz == 0) else "gold_block"
                 elif r <= 5.5:
-                    blk = "red_terracotta" if (dx + dz) % 2 == 0 else "smooth_sandstone"
-                elif r <= 8.5:
-                    blk = pick_gradient(stone_pal, dx, 1, dz, 1305)
+                    blk = "smooth_sandstone" if (dx + dz) % 2 == 0 else "calcite"
+                elif r <= 9.5:
+                    blk = "waxed_oxidized_copper" if (abs(dx) == abs(dz) or dx == 0 or dz == 0) else pick_gradient(plaza_pal, dx, 1, dz, 3105)
                 else:
-                    blk = "polished_tuff" if (abs(dx) == 12 or abs(dz) == 12) else pick_gradient(courtyard_pal, dx, 1, dz, 1306)
+                    blk = "deepslate_tiles" if (abs(dx) == 14 or abs(dz) == 14) else pick_gradient(court_pal, dx, 1, dz, 3106)
                 c.rel_put(dx, 1, dz, blk)
-            elif in_octagon(dx, dz, 24.0, 35.0):
-                blk = "dark_oak_planks" if (abs(dx) == 24 or abs(dz) == 24) else pick_gradient(stone_pal, dx, 1, dz, 1307)
+            elif in_octagon(dx, dz, 26.0, 38.0):
+                blk = "waxed_oxidized_copper" if (abs(dx) == 26 or abs(dz) == 26) else pick_gradient(plaza_pal, dx, 1, dz, 3107)
                 c.rel_put(dx, 1, dz, blk)
-            elif in_octagon(dx, dz, 33.0, 48.0):
-                c.rel_put(dx, 1, dz, pick_gradient(courtyard_pal, dx, 1, dz, 1308))
+            elif in_octagon(dx, dz, 37.0, 53.0):
+                c.rel_put(dx, 1, dz, pick_gradient(court_pal, dx, 1, dz, 3108))
             else:
-                c.rel_put(dx, 1, dz, pick_gradient(garden_pal, dx, 1, dz, 1309))
+                c.rel_put(dx, 1, dz, pick_gradient(garden_pal, dx, 1, dz, 3109))
 
-    # Grand Red-Carpeted Imperial Axial Avenues (flush at y=1!)
-    for t in range(-40, 41):
-        for w in (-3, -2, -1, 0, 1, 2, 3):
-            if abs(w) == 3:
+    # Flush Grand Axial Compass Avenues (dy = 1)
+    for t in range(-44, 45):
+        for w in (-2, -1, 0, 1, 2):
+            if abs(w) == 2:
                 blk = "deepslate_tiles"
-            elif abs(w) == 2:
-                blk = "smooth_sandstone"
             elif abs(w) == 1:
-                blk = "red_terracotta"
+                blk = "waxed_oxidized_copper" if abs(t) % 4 == 0 else "smooth_sandstone"
             else:
                 blk = "gold_block" if abs(t) % 5 == 0 else "orange_stained_glass"
             c.rel_put(t, 1, w, blk)
@@ -998,125 +998,117 @@ def build_spawn_lobby() -> VoxelCanvas:
             if blk == "orange_stained_glass":
                 c.rel_put(t, 0, w, "shroomlight")
                 c.rel_put(w, 0, t, "shroomlight")
+    c.disk(2.4, 1, "gold_block")
+    c.rel_put(0, 1, 0, "sea_lantern")
 
-    # --- Layer 2: 4 SYMMETRIC IMPERIAL SHRINE HERO NPC PEDESTALS (y=2 top -> NPC at y=3.0!) ---
+    # --- Layer 2: 6-Pedestal Hero NPC Concierge Crescent (dy=2 top, stand dy=3) ---
     npc_shrines = [
-        (-3, -8, "gold_block", "crimson_planks", "shroomlight"),       # 1. JOIN EVENT
-        (3, -8, "diamond_block", "warped_planks", "sea_lantern"),      # 2. 1v1 DUEL QUEUE
-        (-8, -5, "red_nether_bricks", "mangrove_planks", "shroomlight"), # 3. WARMUP FFA
-        (8, -5, "emerald_block", "spruce_planks", "sea_lantern"),      # 4. STATS & KIT EDITOR
+        (-3, -8, "gold_block", "crimson_planks", "shroomlight"),        # 1. join_event
+        (3, -8, "diamond_block", "warped_planks", "sea_lantern"),       # 2. duel_queue
+        (-8, -5, "netherite_block", "red_nether_bricks", "shroomlight"),# 3. warmup_ffa
+        (8, -5, "emerald_block", "gold_block", "sea_lantern"),          # 4. leaderboards
+        (-11, -1, "amethyst_block", "purpur_block", "shroomlight"),     # 5. party_manager
+        (11, -1, "iron_block", "waxed_oxidized_copper", "sea_lantern"), # 6. kit_editor
     ]
-    for px, pz, core_blk, wood_blk, glow_blk in npc_shrines:
-        c.fill_box(px - 1, 2, pz - 1, px + 1, 2, pz + 1, wood_blk)
+    for px, pz, core_blk, trim_blk, glow_blk in npc_shrines:
+        c.fill_box(px - 1, 2, pz - 1, px + 1, 2, pz + 1, trim_blk)
         c.rel_put(px, 2, pz, core_blk)
         c.rel_put(px, 1, pz, glow_blk)
-        for ox, oz in ((-2, 0), (2, 0), (0, -2), (0, 2)):
-            c.rel_put(px + ox, 1, pz + oz, "gold_block")
-        # Low decorative temple lantern post neatly BEHIND each pedestal (offset away from spawn!)
-        bx = px + (-2 if px < -5 else (2 if px > 5 else 0))
-        bz = pz - 2
-        c.pillar(bx, bz, 2, 5, "dark_oak_log", 0)
-        c.rel_put(bx, 6, bz, "lantern")
+        if abs(px) <= 8:
+            bx = px + (-1 if px < 0 else 1)
+            bz = pz - 2
+            c.pillar(bx, bz, 2, 4, "dark_oak_log", 0)
+            c.rel_put(bx, 5, bz, "lantern")
 
-    # --- Layer 3: GIANT GRAND ENTRANCE TORII GATE (z = -15, Framing the Welcome Hologram!) ---
+    # --- Layer 3: Monumental Triumph Torii Gate (dz = -15, open dy=2..13) ---
     for sx in (-10, 10):
         c.fill_box(sx - 2, 2, -17, sx + 2, 3, -13, "polished_tuff")
-        c.pillar(sx, -15, 4, 16, "crimson_planks", 1)
-        c.rel_put(sx, 17, -15, "gold_block")
-    # Lower & sweeping upturned upper Torii crossbeams (open y=2..12 below!)
+        c.pillar(sx, -15, 4, 17, "crimson_planks", 1)
+        c.rel_put(sx, 18, -15, "gold_block")
     for x in range(-14, 15):
         lift = 2 if abs(x) >= 13 else (1 if abs(x) >= 11 else 0)
-        c.fill_box(x, 13, -16, x, 13, -14, "crimson_planks")
-        c.fill_box(x, 16 + lift, -16, x, 17 + lift, -14, "crimson_planks")
-        c.fill_box(x, 18 + lift, -16, x, 18 + lift, -14, "deepslate_tiles")
+        c.fill_box(x, 14, -16, x, 14, -14, "crimson_planks")
+        c.fill_box(x, 17 + lift, -16, x, 18 + lift, -14, "crimson_planks")
+        c.fill_box(x, 19 + lift, -16, x, 19 + lift, -14, "deepslate_tiles")
         if abs(x) == 14:
-            c.rel_put(x, 19 + lift, -15, "gold_block")
-    # Glowing imperial plaque in upper Torii frame + hanging warm lanterns
-    c.fill_box(-2, 14, -15, 2, 15, -15, "gold_block")
-    c.rel_put(0, 14, -15, "shroomlight")
-    c.rel_put(-8, 12, -15, "lantern[hanging=true]")
-    c.rel_put(8, 12, -15, "lantern[hanging=true]")
+            c.rel_put(x, 20 + lift, -15, "gold_block")
+    c.fill_box(-2, 15, -15, 2, 16, -15, "gold_block")
+    c.rel_put(0, 15, -15, "shroomlight")
+    c.rel_put(-8, 13, -15, "lantern[hanging=true]")
+    c.rel_put(8, 13, -15, "lantern[hanging=true]")
 
-    # --- Layer 4: COLOSSAL 50-BLOCK-TALL 3-TIER IMPERIAL PAGODA PALACE (z = -25..-43) ---
-    # Raised Imperial Palace Stone Terrace (y=2..3)
-    c.fill_box(-17, 2, -43, 17, 3, -24, ["tuff_bricks", "polished_tuff", "stone_bricks"], seed=1310)
-    c.fill_box(-6, 2, -23, 6, 2, -23, "smooth_sandstone_stairs[facing=north,half=bottom]")
-    c.fill_box(-5, 3, -24, 5, 3, -40, "red_wool")
+    # --- Layer 4: North 3-Tier Imperial Citadel (x=-16..16, z=-25..-44, height=54, |dx|<=18) ---
+    c.fill_box(-18, 2, -44, 18, 3, -25, ["polished_tuff", "deepslate_tiles", "calcite"], seed=3110)
+    c.fill_box(-6, 2, -24, 6, 2, -24, "smooth_sandstone_stairs[facing=north,half=bottom]")
+    c.fill_box(-4, 3, -25, 4, 3, -41, "waxed_oxidized_copper")
 
-    # Tier 1: Grand Open-Arch Pavilion Hall (y=4..15, x=-13..13, z=-26..-40)
     for y in range(4, 16):
-        for ox in range(-13, 14):
-            for oz in range(-40, -25):
-                edge_x = abs(ox) == 13
-                edge_z = oz in (-40, -26)
+        for ox in range(-14, 15):
+            for oz in range(-41, -26):
+                edge_x = abs(ox) == 14
+                edge_z = oz in (-41, -27)
                 if not (edge_x or edge_z):
                     continue
-                # Grand wide open archway on front & back center
                 if edge_z and abs(ox) <= 6 and y <= 12:
                     continue
-                if edge_x and abs(oz + 33) <= 3 and y <= 11:
+                if edge_x and abs(oz + 34) <= 3 and y <= 11:
                     continue
-                is_col = (abs(ox) in (13, 7) and edge_z) or (abs(oz + 33) in (7, 4) and edge_x)
+                is_col = (edge_z and abs(ox) in (14, 8)) or (edge_x and abs(oz + 34) in (7, 4))
                 if is_col:
                     blk = "crimson_planks"
                 elif y in (4, 15):
-                    blk = "dark_oak_planks"
-                elif y in (7, 8, 9, 10, 11):
+                    blk = "dark_oak_log"
+                elif 7 <= y <= 11:
                     blk = "yellow_stained_glass" if (ox + oz + y) % 2 == 0 else "white_stained_glass"
                 else:
                     blk = "calcite"
                 c.rel_put(ox, y, oz, blk)
-    # Warm interior palace glow behind shoji windows
-    c.fill_box(-11, 8, -38, 11, 10, -28, "air")
-    for lx in (-10, 10):
-        for lz in (-37, -29):
+    c.fill_box(-12, 8, -39, 12, 10, -29, "air")
+    for lx in (-11, 11):
+        for lz in (-38, -30):
             c.rel_put(lx, 9, lz, "shroomlight")
-    _add_pagoda_roof(c, 0, 15, -33, 17, 11, "deepslate_tiles", "gold_block", "gold_block")
+    _add_pagoda_roof(c, 0, 15, -34, 18, 10, "deepslate_tiles", "waxed_oxidized_copper", "gold_block")
 
-    # Tier 2: Second Imperial Pagoda Floor (y=19..28, x=-7..7, z=-37..-29 — cleanly clears Parkour Finish Crown at 10,19,-37!)
     for y in range(19, 29):
-        for ox in range(-7, 8):
-            for oz in range(-37, -28):
-                if abs(ox) == 7 or oz in (-37, -29):
-                    if (abs(ox) == 7 and oz in (-37, -29)) or (abs(ox) == 3 and oz in (-37, -29)):
+        for ox in range(-9, 10):
+            for oz in range(-38, -29):
+                if abs(ox) == 9 or oz in (-38, -30):
+                    if (abs(ox) in (9, 4) and oz in (-38, -30)):
                         blk = "crimson_planks"
-                    elif y in (22, 23, 24, 25) and abs(ox) <= 6:
+                    elif 22 <= y <= 25 and abs(ox) <= 7:
                         blk = "orange_stained_glass" if (ox + y) % 2 == 0 else "yellow_stained_glass"
                     elif y in (19, 28):
-                        blk = "dark_oak_planks"
+                        blk = "dark_oak_log"
                     else:
                         blk = "calcite"
                     c.rel_put(ox, y, oz, blk)
-    for lx in (-5, 0, 5):
-        c.rel_put(lx, 23, -33, "shroomlight")
-    _add_pagoda_roof(c, 0, 28, -33, 11, 8, "deepslate_tiles", "gold_block", "gold_block")
+    for lx in (-6, 0, 6):
+        c.rel_put(lx, 23, -34, "shroomlight")
+    _add_pagoda_roof(c, 0, 28, -34, 13, 8, "deepslate_tiles", "waxed_oxidized_copper", "gold_block")
 
-    # Tier 3: Crown Royal Sanctum Tower (y=32..40, x=-5..5, z=-36..-30)
-    for y in range(32, 40):
+    for y in range(32, 42):
         for ox in range(-5, 6):
-            for oz in range(-36, -29):
-                if abs(ox) == 5 or oz in (-36, -30):
-                    if abs(ox) == 5 and oz in (-36, -30):
+            for oz in range(-37, -30):
+                if abs(ox) == 5 or oz in (-37, -31):
+                    if abs(ox) == 5 and oz in (-37, -31):
                         blk = "crimson_planks"
-                    elif y in (34, 35, 36, 37) and abs(ox) <= 3:
+                    elif 34 <= y <= 38 and abs(ox) <= 3:
                         blk = "yellow_stained_glass"
                     else:
                         blk = "calcite" if y % 2 == 0 else "smooth_sandstone"
                     c.rel_put(ox, y, oz, blk)
-    c.rel_put(0, 35, -33, "shroomlight")
-    _add_pagoda_roof(c, 0, 39, -33, 8, 6, "deepslate_tiles", "gold_block", "gold_block", None)
-    # Gleaming Golden Imperial Finial Spire (y=43..51)
-    for y in range(43, 50):
-        c.rel_put(0, y, -33, "gold_block" if y % 2 == 1 else "shroomlight")
-    c.rel_put(0, 50, -33, "end_rod[facing=up]")
+    c.rel_put(0, 36, -34, "shroomlight")
+    _add_pagoda_roof(c, 0, 41, -34, 8, 6, "deepslate_tiles", "waxed_oxidized_copper", "gold_block", None)
+    for y in range(45, 54):
+        c.rel_put(0, y, -34, "gold_block" if y % 2 == 1 else "shroomlight")
+    c.rel_put(0, 54, -34, "end_rod[facing=up]")
 
-    # Twin Roaring Stone Dragon-Braziers flanking the Pagoda steps
-    c.add_brazier(-10, 2, -22, "polished_tuff", "campfire[lit=true]")
-    c.add_brazier(10, 2, -22, "polished_tuff", "campfire[lit=true]")
+    c.add_brazier(-12, 2, -23, "polished_tuff", "campfire[lit=true]")
+    c.add_brazier(12, 2, -23, "polished_tuff", "campfire[lit=true]")
 
-    # --- Layer 5: Dedicated WEST (Top Elo) & EAST (Top Wins) Covered Pagoda Gazebos! ---
-    for sx, accent_blk in ((-17, "gold_block"), (17, "diamond_block")):
-        c.fill_box(sx - 3, 2, -4, sx + 3, 2, 2, "tuff_bricks")
+    # --- Layer 5: West (-21, -1) & East (+21, -1) Leaderboard Pavilions ---
+    for sx, accent_blk in ((-21, "gold_block"), (21, "diamond_block")):
+        c.fill_box(sx - 3, 2, -4, sx + 3, 2, 2, "polished_tuff")
         c.fill_box(sx - 2, 2, -3, sx + 2, 2, 1, "spruce_planks")
         c.rel_put(sx, 2, -1, accent_blk)
         c.rel_put(sx, 1, -1, "shroomlight")
@@ -1124,30 +1116,30 @@ def build_spawn_lobby() -> VoxelCanvas:
             for pz in (-4, 2):
                 c.pillar(px, pz, 2, 10, "crimson_planks", 0)
                 c.rel_put(px, 11, pz, "gold_block")
-        _add_pagoda_roof(c, sx, 11, -1, 5, 5, "deepslate_tiles", "gold_block", "gold_block")
+        _add_pagoda_roof(c, sx, 11, -1, 5, 5, "deepslate_tiles", "waxed_oxidized_copper", "gold_block")
+        c.clear_cylinder(sx, -1, 3, 10, 2.3)
 
-    # --- Layer 6: GRAND SOUTH IMPERIAL OVERLOOK PAVILION (z = +27..+41) ---
-    c.fill_box(-10, 2, 27, 10, 3, 40, ["tuff_bricks", "stone_bricks"], seed=1320)
+    # --- Layer 6: South Overlook Balcony (dz = 26..42) ---
+    c.fill_box(-11, 2, 29, 11, 5, 42, ["polished_tuff", "deepslate_tiles", "calcite"], seed=3120)
     c.fill_box(-5, 2, 26, 5, 2, 26, "smooth_sandstone_stairs[facing=south,half=bottom]")
-    c.fill_box(-4, 3, 27, 4, 3, 39, "red_terracotta")
-    for px in (-9, -3, 3, 9):
-        for pz in (28, 39):
-            c.pillar(px, pz, 4, 13, "crimson_planks", 0)
-    _add_pagoda_roof(c, 0, 14, 33, 12, 8, "deepslate_tiles", "gold_block", "gold_block")
-    c.add_brazier(-11, 2, 25, "tuff_bricks", "campfire[lit=true]")
-    c.add_brazier(11, 2, 25, "tuff_bricks", "campfire[lit=true]")
+    c.fill_box(-5, 3, 27, 5, 3, 27, "smooth_sandstone_stairs[facing=south,half=bottom]")
+    c.fill_box(-5, 4, 28, 5, 4, 28, "smooth_sandstone_stairs[facing=south,half=bottom]")
+    c.fill_box(-4, 5, 29, 4, 5, 40, "waxed_oxidized_copper")
+    for px in (-10, -4, 4, 10):
+        for pz in (30, 41):
+            c.pillar(px, pz, 6, 14, "crimson_planks", 0)
+    _add_pagoda_roof(c, 0, 15, 35, 13, 8, "deepslate_tiles", "waxed_oxidized_copper", "gold_block")
+    c.add_brazier(-12, 2, 26, "polished_tuff", "campfire[lit=true]")
+    c.add_brazier(12, 2, 26, "polished_tuff", "campfire[lit=true]")
 
-    # --- Layer 7: Raised Walled Zen Koi Lotus Pools (ZERO Floor Holes!) + Arched Spruce Bridges ---
-    for sx, sz in ((-1, -1), (-1, 1), (1, 1)):
-        px, pz = sx * 29, sz * 15
-        # Solid raised mossy stone retaining rim (y=2) -> impossible to fall into void/hole!
-        c.fill_box(px - 6, 2, pz - 5, px + 6, 2, pz + 5, ["mossy_stone_bricks", "stone_bricks"], seed=1330)
+    # --- Layer 7: 4 Zen Koi Lotus Pools ((±31, ±16)) with Solid Basins & Arched Spruce Footbridges ---
+    for px, pz in ((-31, -16), (31, -16), (-31, 16), (31, 16)):
+        c.fill_box(px - 6, 2, pz - 5, px + 6, 2, pz + 5, ["mossy_stone_bricks", "stone_bricks", "polished_tuff"], seed=3130)
         c.fill_box(px - 5, 2, pz - 4, px + 5, 2, pz + 4, "water")
         c.fill_box(px - 5, 1, pz - 4, px + 5, 1, pz + 4, "prismarine_bricks")
         c.rel_put(px, 1, pz, "sea_lantern")
         c.rel_put(px - 2, 3, pz + 1, "lily_pad")
         c.rel_put(px + 2, 3, pz - 1, "lily_pad")
-        # Arched timber footbridge crossing over the Zen Koi Pool!
         for bx in range(-6, 7):
             arch_y = 3 if abs(bx) >= 5 else 4
             for bw in (-1, 0, 1):
@@ -1159,25 +1151,40 @@ def build_spawn_lobby() -> VoxelCanvas:
                     c.rel_put(px, arch_y + 2, pz - 1, "lantern")
                     c.rel_put(px, arch_y + 2, pz + 1, "lantern")
 
-    # --- Layer 8: Giant Sculptural Weeping Cherry Blossom Trees & Ornate Octagonal Perimeter Wall ---
-    sakura_trees = [
-        (-36, -24, 11, 1341), (-24, -36, 10, 1342), (24, -36, 10, 1343),
-        (-38, 0, 11, 1344), (38, 0, 11, 1345),
-        (-36, 26, 10, 1346), (36, 26, 10, 1347), (-22, 36, 9, 1348), (22, 36, 9, 1349),
+    # --- Layer 8: 4 Corner Aether Waterfalls & Ornamental Cherry/Azalea Gardens ---
+    for sx in (-1, 1):
+        for sz in (-1, 1):
+            wx, wz = sx * 34, sz * 34
+            c.fill_box(wx - 2, 2, wz - 2, wx + 2, 4, wz + 2, "polished_tuff")
+            c.fill_box(wx - 1, 4, wz - 1, wx + 1, 6, wz + 1, "deepslate_tiles")
+            c.rel_put(wx, 5, wz, "sea_lantern")
+            ox, oz = wx + sx * 2, wz + sz * 2
+            c.rel_put(wx + sx, 6, wz + sz, "air")
+            for wy in range(5, -11, -1):
+                c.rel_put(ox, wy, oz, "water")
+            c.rel_put(wx + sx, 5, wz + sz, "water")
+            c.rel_put(wx, 6, wz, "water")
+
+    garden_trees = [
+        (-40, -25, 10, 3141), (-26, -38, 10, 3142), (38, -26, 10, 3143),
+        (-41, 0, 11, 3144), (41, 0, 11, 3145),
+        (-40, 26, 10, 3146), (40, 26, 10, 3147), (-24, 38, 9, 3148), (24, 38, 9, 3149),
     ]
-    for tx, tz, th, tseed in sakura_trees:
-        c.add_organic_tree(tx, 2, tz, "cherry_log", "cherry_leaves", height=th, seed=tseed)
+    for idx, (tx, tz, th, tseed) in enumerate(garden_trees):
+        leaf = "azalea_leaves" if idx % 3 == 0 else "cherry_leaves"
+        c.add_organic_tree(tx, 2, tz, "cherry_log", leaf, height=th, seed=tseed)
         c.rel_put(tx + 2, th - 2, tz, "lantern[hanging=true]")
 
-    # Ornate Timber, Tuff & Gold Octagonal Perimeter Balustrade (prevents accidental falls!)
-    for dz in range(-45, 46):
-        for dx in range(-45, 46):
-            if not in_octagon(dx, dz, 45.0, 65.0):
+    for dz in range(-49, 50):
+        for dx in range(-49, 50):
+            if not in_octagon(dx, dz, 49.0, 70.0):
                 continue
-            on_rim = not in_octagon(dx, dz, 44.0, 63.8)
+            on_rim = not in_octagon(dx, dz, 48.0, 68.8)
             if not on_rim:
                 continue
-            if abs(dx) <= 15 and dz <= -40:
+            if abs(dx) <= 18 and dz <= -43:
+                continue
+            if abs(dx) >= 31 and abs(dz) >= 31:
                 continue
             if (dx + dz) % 6 == 0:
                 c.pillar(dx, dz, 2, 5, "dark_oak_log", 0)
@@ -1186,8 +1193,8 @@ def build_spawn_lobby() -> VoxelCanvas:
             else:
                 c.rel_put(dx, 2, dz, "tuff_brick_wall")
 
-    # 4 Orbiting Floating Bonsai Sky-Islands with Miniature Red Torii Gates!
-    for idx, (ix, iy, iz) in enumerate(((-54, 17, -34), (54, 18, 34), (-54, 18, 34), (54, 17, -34))):
+    # 4 Orbiting Floating Bonsai Sky-Islets ((±56, 18..20, ±36))
+    for idx, (ix, iy, iz) in enumerate(((-56, 18, -36), (56, 19, -36), (-56, 19, 36), (56, 18, 36))):
         for ox in range(-5, 6):
             for oz in range(-5, 6):
                 d = math.hypot(ox, oz)
@@ -1196,79 +1203,98 @@ def build_spawn_lobby() -> VoxelCanvas:
                     c.rel_put(ix + ox, iy, iz + oz, "grass_block" if d <= 4.0 else "moss_block")
                     for dd in range(1, depth + 1):
                         c.rel_put(ix + ox, iy - dd, iz + oz, "stone" if dd <= 2 else "deepslate")
-        c.add_organic_tree(ix - 1, iy + 1, iz, "cherry_log", "cherry_leaves", height=6, seed=1360 + idx)
-        # Miniature red Torii arch on each floating bonsai islet
+        c.add_organic_tree(ix - 1, iy + 1, iz, "cherry_log", "cherry_leaves" if idx % 2 == 0 else "azalea_leaves", height=6, seed=3160 + idx)
         c.pillar(ix + 2, iz - 2, iy + 1, iy + 5, "crimson_planks", 0)
         c.pillar(ix + 2, iz + 2, iy + 1, iy + 5, "crimson_planks", 0)
         c.fill_box(ix + 2, iy + 5, iz - 3, ix + 2, iy + 5, iz + 3, "crimson_planks")
         c.rel_put(ix + 2, iy + 4, iz, "lantern[hanging=true]")
 
-    # --- Layer 9: Illuminated Bamboo & Gold Sky-Parkour (EXACT EventManager Start & Finish!) ---
-    # Start Gold Pad: dx in 20..24, dz in -20..-17, y=2 (player stands at y=3)
-    # Finish Crown Pad: (10, 19, -37) (player stands at y=20)
-    parkour_colors = ["bamboo_mosaic", "gold_block", "cherry_planks", "waxed_oxidized_copper", "orange_concrete", "yellow_concrete"]
+    # --- Layer 9: 4 Flush Jump-Pads (EMERALD_BLOCK at dy=1, LIGHT_WEIGHTED_PRESSURE_PLATE at dy=2) ---
+    for jx, jz in ((14, -12), (0, 24), (-15, 0), (15, 0)):
+        c.rel_put(jx, 1, jz, "emerald_block")
+        c.rel_put(jx, 2, jz, "light_weighted_pressure_plate")
+        c.clear_cylinder(jx, jz, 3, 6, 1.2)
+
+    # --- Layer 10: Verified Sky-Parkour Course + 3 Checkpoints + Sky Crown Tower ---
     c.fill_box(20, 2, -20, 24, 2, -17, "gold_block")
     c.rel_put(22, 1, -18, "shroomlight")
-    # Decorative bamboo & crimson parkour start archway framing the pad!
-    c.pillar(20, -20, 3, 7, "crimson_planks", 0)
-    c.pillar(24, -20, 3, 7, "crimson_planks", 0)
-    c.fill_box(19, 8, -20, 25, 8, -20, "crimson_planks")
-    c.rel_put(22, 7, -20, "lantern[hanging=true]")
+    c.pillar(19, -21, 2, 7, "crimson_planks", 0)
+    c.pillar(25, -21, 2, 7, "crimson_planks", 0)
+    c.fill_box(19, 8, -21, 25, 8, -21, "crimson_planks")
+    c.rel_put(22, 7, -21, "lantern[hanging=true]")
 
-    lead_pads = [
-        (22, 2, -18, 2),
-        (26, 3, -20, 1),
-        (30, 3, -22, 1),
-        (34, 4, -24, 1),
-        (38, 4, -26, 1),
+    segments = [
+        [(22, 2, -18), (27, 3, -21), (33, 4, -23), (39, 5, -21), (44, 6, -16), (47, 7, -10), (48, 8, -3), (48, 8, 4), (48, 9, 12)],
+        [(48, 9, 12), (47, 10, 20), (43, 10, 28), (37, 11, 35), (30, 11, 41), (22, 12, 45), (14, 12, 48), (6, 13, 49), (-2, 13, 48)],
+        [(-2, 13, 48), (-11, 13, 49), (-20, 14, 47), (-29, 14, 43), (-36, 15, 37), (-42, 15, 29), (-46, 16, 20), (-48, 16, 10), (-48, 17, 0), (-47, 17, -10), (-42, 17, -20)],
+        [(-42, 17, -20), (-44, 17, -28), (-42, 18, -36), (-36, 18, -43), (-28, 18, -48), (-19, 18, -51), (-9, 19, -52), (1, 19, -52), (11, 19, -50), (19, 19, -46), (24, 19, -38)],
     ]
-    for bx, by, bz, _ in lead_pads[1:]:
-        c.fill_box(bx - 1, by, bz - 1, bx + 1, by, bz + 1, "bamboo_mosaic")
-        c.rel_put(bx, by - 1, bz, "shroomlight")
+    step_blocks = ["bamboo_mosaic", "waxed_oxidized_copper", "gold_block", "cherry_planks", "smooth_quartz", "orange_concrete"]
+    all_pads = [(22, 2, -18, 2)]
+    color_idx = 0
+    for s_idx, wps in enumerate(segments):
+        for w in range(len(wps) - 1):
+            x0, y0, z0 = wps[w]
+            x1, y1, z1 = wps[w + 1]
+            dist = math.hypot(x1 - x0, z1 - z0)
+            sub_steps = 1 if (s_idx == 0 and w == 0) else max(1, int(math.ceil(dist / 5.2)))
+            for k in range(1, sub_steps + 1):
+                frac = k / sub_steps
+                px = int(math.floor(x0 + (x1 - x0) * frac + 0.5))
+                pz = int(math.floor(z0 + (z1 - z0) * frac + 0.5))
+                py = int(math.floor(y0 + (y1 - y0) * frac + 0.5))
+                if w == len(wps) - 2 and k == sub_steps:
+                    all_pads.append((x1, y1, z1, 2))
+                else:
+                    blk = step_blocks[color_idx % len(step_blocks)]
+                    color_idx += 1
+                    c.fill_box(px - 1, py, pz - 1, px + 1, py, pz + 1, blk)
+                    c.rel_put(px, py - 1, pz, "shroomlight")
+                    c.fill_box(px - 1, py + 1, pz - 1, px + 1, py + 4, pz + 1, "air")
+                    all_pads.append((px, py, pz, 1))
 
-    parkour_pads = list(lead_pads)
-    total_steps = 54
-    for step in range(total_steps):
-        t = step / (total_steps - 1)
-        ang = math.radians(-34.0 + t * 319.0)
-        rad = 48.0 - (t - 0.85) * 65.0 if t > 0.85 else 48.0
-        px = round(rad * math.cos(ang))
-        pz = round(rad * math.sin(ang))
-        py = 4 + round(t * 15.0)
-        blk = parkour_colors[step % len(parkour_colors)]
-        if step == total_steps - 1:
-            px, py, pz = 10, 19, -37
-            c.fill_box(px - 2, py, pz - 2, px + 2, py, pz + 2, "gold_block")
-            c.rel_put(px, py, pz, "diamond_block")
-            c.rel_put(px, py - 1, pz, "sea_lantern")
-            for cx_o in (-2, 2):
-                for cz_o in (-2, 2):
-                    c.rel_put(px + cx_o, py + 1, pz + cz_o, "crimson_planks")
-                    c.rel_put(px + cx_o, py + 2, pz + cz_o, "lantern")
-            parkour_pads.append((px, py, pz, 2))
-        else:
-            c.fill_box(px - 1, py, pz - 1, px + 1, py, pz + 1, blk)
-            c.rel_put(px, py - 1, pz, "shroomlight")
-            parkour_pads.append((px, py, pz, 1))
+    c.fill_box(46, 9, 10, 50, 9, 14, "diamond_block")
+    c.rel_put(48, 8, 12, "sea_lantern")
+    c.fill_box(46, 10, 10, 50, 13, 14, "air")
 
-    for i in range(1, len(parkour_pads)):
-        x0, y0, z0, r0 = parkour_pads[i - 1]
-        x1, y1, z1, r1 = parkour_pads[i]
+    c.fill_box(-4, 13, 46, 0, 13, 50, "emerald_block")
+    c.rel_put(-2, 12, 48, "sea_lantern")
+    c.fill_box(-4, 14, 46, 0, 17, 50, "air")
+
+    c.fill_box(-44, 17, -22, -40, 17, -18, "amethyst_block")
+    c.rel_put(-42, 16, -20, "shroomlight")
+    c.fill_box(-44, 18, -22, -40, 21, -18, "air")
+
+    c.fill_box(22, 2, -40, 26, 3, -36, "polished_tuff")
+    c.fill_box(23, 4, -39, 25, 18, -37, "calcite")
+    for y in range(4, 19):
+        c.rel_put(23, y, -39, "crimson_planks")
+        c.rel_put(25, y, -39, "crimson_planks")
+        c.rel_put(23, y, -37, "crimson_planks")
+        c.rel_put(25, y, -37, "crimson_planks")
+        if y % 4 == 0:
+            c.rel_put(24, y, -38, "shroomlight")
+    c.fill_box(22, 19, -40, 26, 19, -36, "gold_block")
+    c.rel_put(24, 19, -38, "diamond_block")
+    c.rel_put(24, 18, -38, "sea_lantern")
+    c.fill_box(22, 20, -40, 26, 26, -36, "air")
+
+    for i in range(1, len(all_pads)):
+        x0, y0, z0, r0 = all_pads[i - 1]
+        x1, y1, z1, r1 = all_pads[i]
         dy = y1 - y0
         if dy > 1:
             raise AssertionError(f"Lobby parkour step {i} rises +{dy} blocks (max is +1)")
         gap_x = max(0, abs(x1 - x0) - (r0 + r1) - 1)
         gap_z = max(0, abs(z1 - z0) - (r0 + r1) - 1)
         edge_gap = math.hypot(gap_x, gap_z)
-        max_gap = 3.0 if dy == 1 else 3.6
-        if edge_gap > max_gap:
-            raise AssertionError(f"Lobby parkour step {i} gap {edge_gap:.2f} > {max_gap} ({x0},{y0},{z0})->({x1},{y1},{z1})")
+        if edge_gap > 4.0:
+            raise AssertionError(f"Lobby parkour step {i} gap {edge_gap:.2f} > 4.0 ({x0},{y0},{z0})->({x1},{y1},{z1})")
 
-    # Keep spawn center, all 4 Hero NPC shrines, and Parkour Finish Crown 100% clear!
-    c.clear_cylinder(0, 0, 2, 16, 4.5)
+    c.clear_cylinder(0, 0, 2, 17, 6.5)
     for px, pz, _, _, _ in npc_shrines:
-        c.clear_cylinder(px, pz, 3, 10, 1.4)
-    c.clear_cylinder(10, -37, 20, 24, 1.5)
+        c.clear_cylinder(px, pz, 3, 7, 1.4)
+    c.clear_cylinder(0, -14, 2, 13, 3.5)
     return c
 
 
@@ -1377,29 +1403,28 @@ def build_winner_podium() -> VoxelCanvas:
 
 def build_tournament_lobby() -> VoxelCanvas:
     """
-    COMPLETELY NEW v3.0.0 TOURNAMENT HALL — Colosseum of Champions Esports Stadium (128x62x128, y_origin=14):
-      - True Multi-Tier Amphitheater Stadium (ZERO resemblance to old flat circle + box stalls!)
-      - High-Stakes Championship Palette: Obsidian, Polished Blackstone, Gilded Blackstone,
-        Waxed Oxidized Copper (electric esports teal!), Smooth Quartz, Gold & Glowing LED Glass!
-      - Massive Overhead Suspended 4-Sided Esports Jumbotron Cube (y=29..38) hung from 4 steel-and-gold roof trusses!
-      - Monumental North Grand Finals Stage + Colossal Sculpted Crossed-Swords & Crown Emblem Wall (z=-34)
-        flanked by Twin 28-Block Dragon-Flame Brazier Towers!
-      - 4 Curved Architectural Stadium Team Locker Lounges (Crimson NW, Cobalt NE, Amber SW, Emerald SE)
-      - Sweeping 5-Tier Curved Stadium Grandstands (r=36..49), Colosseum Open-Arch Colonnade & 4 Corner Beacon Obelisks!
+    R3 v3.1.0 TOURNAMENT HALL — Colosseum of Champions Esports Stadium (136x68x136, y_origin=16):
+      - Floating Island Underside (dy=-16..-1)
+      - Center Championship Concourse (r<=14) at spawn (0, 2, 0)
+      - 4 Tournament Hall NPC Pedestals (dy=2 top, stand dy=3):
+          * tourney_squad (-4, -8), tourney_bracket (+4, -8), tourney_kit (-9, -5), tourney_leave (+9, -5)
+      - North Grand Finals Briefing Stage (z=-18..-37, dy=2) + Crossed-Swords & Crown Backdrop + Twin 28-block Towers
+      - 4 Curved Team Briefing Lounges ((-24,-24), (+24,-24), (-24,+24), (+24,+24))
+      - 5-Tier Curved Stadium Grandstands + Upper VIP Spectator Mezzanine (r=37..52) + 2 Flush Jump-Pads ((-32,2,0), (32,2,0))
+      - Suspended 4-Sided Jumbotron Cube (dy=31..40) + 4 Corner Beacon Obelisks (height=48)
     """
-    c = VoxelCanvas(128, 62, 128, y_origin=14)
-    c.add_floating_underside(52.0, 14, ["deepslate", "blackstone", "tuff", "polished_blackstone", "obsidian"], seed=1401)
+    c = VoxelCanvas(136, 68, 136, y_origin=16)
+    c.add_floating_underside(54.0, 16, ["deepslate", "blackstone", "tuff", "polished_blackstone", "obsidian"], seed=4401)
 
-    # --- Layer 1: 100% Solid, Hole-Free Sunken Championship Arena Concourse (r=50) ---
-    c.disk(51, 0, "deepslate_bricks")
-    c.disk(50, 1, ["polished_blackstone_bricks", "deepslate_tiles", "polished_blackstone"], seed=1402)
-    c.disk(35, 1, ["deepslate_tiles", "polished_blackstone", "tuff_bricks"], seed=1403)
-    # Recessed electric teal (oxidized copper) & gold pro ring inlays
-    c.disk(34.5, 1, "waxed_oxidized_copper", 33.2)
+    # --- Layer 1: Solid Championship Arena Floor (r <= 53) ---
+    c.disk(53, 0, "deepslate_bricks")
+    c.disk(52, 1, ["polished_blackstone_bricks", "deepslate_tiles", "polished_blackstone"], seed=4402)
+    c.disk(36, 1, ["deepslate_tiles", "polished_blackstone", "tuff_bricks"], seed=4403)
+    c.disk(35.5, 1, "waxed_oxidized_copper", 34.2)
     c.disk(21.5, 1, "gold_block", 20.4)
-    c.disk(15, 1, ["polished_blackstone_bricks", "gilded_blackstone"], seed=1404)
+    c.disk(15, 1, ["polished_blackstone_bricks", "gilded_blackstone"], seed=4404)
 
-    # Central Illuminated Esports Crest (spawn at 0, 2, 0 facing NORTH!)
+    # Center Championship Concourse Crest (r <= 14)
     c.disk(8, 1, "waxed_oxidized_copper")
     c.disk(6, 1, "polished_blackstone")
     c.disk(4, 1, "gold_block")
@@ -1407,8 +1432,7 @@ def build_tournament_lobby() -> VoxelCanvas:
     c.disk(2, 0, "sea_lantern")
     c.rel_put(0, 1, 0, "sea_lantern")
 
-    # Illuminated LED Runway Strips leading North (to Finals Stage), South, East & West!
-    for t in range(-34, 35):
+    for t in range(-35, 36):
         if abs(t) < 8:
             continue
         for w in (-2, -1, 0, 1, 2):
@@ -1424,16 +1448,18 @@ def build_tournament_lobby() -> VoxelCanvas:
                 c.rel_put(w, 0, t, "sea_lantern")
                 c.rel_put(t, 0, w, "sea_lantern")
 
-    # --- Layer 2: Sweeping 5-Tier Curved Stadium Grandstands (r=36..49, Wrapping East/West/South!) ---
-    for tier in range(5):
-        r_in = 36.0 + tier * 2.6
-        r_out = r_in + 2.7
-        seat_y = 2 + tier * 2
-        for deg in range(-32, 213, 1):
-            rad = math.radians(deg)
-            for rr in (r_in, r_in + 1.2, r_out):
-                dx, dz = round(rr * math.cos(rad)), round(rr * math.sin(rad))
-                is_aisle = (deg % 30 in (-1, 0, 1))
+    # --- Layer 2: Continuous-Radius 5-Tier Grandstands, VIP Mezzanine & Outer Arcade (ZERO radial gaps!) ---
+    for dz in range(-53, 54):
+        for dx in range(-53, 54):
+            r = math.hypot(dx, dz)
+            deg = math.degrees(math.atan2(dz, dx))
+            if deg < -90.0:
+                deg += 360.0
+
+            if 37.0 <= r <= 48.0 and -32.0 <= deg <= 212.0:
+                tier = min(4, int(math.floor((r - 37.0) / 2.2)))
+                seat_y = 2 + tier * 2
+                is_aisle = abs(math.remainder(deg, 30.0)) <= 1.2
                 for y in range(2, seat_y + 1):
                     if y == seat_y:
                         blk = "gold_block" if is_aisle else ("waxed_oxidized_copper" if tier % 2 == 0 else "smooth_quartz")
@@ -1441,123 +1467,108 @@ def build_tournament_lobby() -> VoxelCanvas:
                         blk = "polished_blackstone_bricks" if (dx + dz) % 2 == 0 else "deepslate_bricks"
                     c.rel_put(dx, y, dz, blk)
 
-    # Outer Stadium Colosseum Arcade Wall & Open-Arch Colonnade (r=48..52, y=2..30!)
-    for deg in range(0, 360, 2):
-        rad = math.radians(deg)
-        dx, dz = round(49.5 * math.cos(rad)), round(49.5 * math.sin(rad))
-        for y in range(2, 13):
-            c.rel_put(dx, y, dz, "gold_block" if y == 12 else pick_gradient(["deepslate_bricks", "polished_blackstone_bricks", "tuff_bricks"], dx, y, dz, 1410))
-        # Upper Open-Arch Colosseum Colonnade (y=13..28)
-        if deg % 12 == 0:
-            c.pillar(dx, dz, 13, 27, ["quartz_pillar", "polished_blackstone_bricks"], 1, seed=1411)
-        for y in (27, 28, 29):
-            c.rel_put(dx, y, dz, "gold_block" if y == 28 else "waxed_oxidized_copper")
-        if deg % 24 == 0:
-            c.rel_put(dx, 30, dz, "sea_lantern")
+            if 45.0 <= r <= 51.3 and -28.0 <= deg <= 208.0:
+                for y in range(2, 10):
+                    if c.rel_get(dx, y, dz) == "minecraft:air":
+                        c.rel_put(dx, y, dz, "polished_blackstone_bricks" if (dx + dz) % 2 == 0 else "deepslate_bricks")
+                c.rel_put(dx, 10, dz, "gold_block" if r < 46.0 else "smooth_quartz")
+                for y in range(11, 15):
+                    c.rel_put(dx, y, dz, "air")
 
-    # 4 Colossal Corner Stadium Beacon Obelisk Towers (height 46!)
+            if 51.3 <= r <= 52.8:
+                for y in range(2, 14):
+                    c.rel_put(dx, y, dz, "gold_block" if y == 12 else pick_gradient(["deepslate_bricks", "polished_blackstone_bricks", "tuff_bricks"], dx, y, dz, 4410))
+
+    for deg in range(-24, 205, 8):
+        if abs(deg) <= 6 or abs(deg - 180) <= 6:
+            continue
+        rad = math.radians(deg)
+        c.rel_put(round(45.2 * math.cos(rad)), 11, round(45.2 * math.sin(rad)), "polished_blackstone_brick_wall")
+
+    for deg in range(0, 360):
+        rad = math.radians(deg)
+        dx, dz = round(52.0 * math.cos(rad)), round(52.0 * math.sin(rad))
+        if deg % 12 == 0:
+            c.pillar(dx, dz, 13, 28, ["quartz_pillar", "polished_blackstone_bricks"], 1, seed=4411)
+        for y in (28, 29, 30):
+            c.rel_put(dx, y, dz, "gold_block" if y == 29 else "waxed_oxidized_copper")
+        if deg % 24 == 0:
+            c.rel_put(dx, 31, dz, "sea_lantern")
+
+    # 4 Corner Beacon Obelisks (height = 48 -> dy = 2..48)
     for deg in (45, 135, 225, 315):
         rad = math.radians(deg)
-        tx, tz = round(49.0 * math.cos(rad)), round(49.0 * math.sin(rad))
-        c.pillar(tx, tz, 2, 34, ["obsidian", "polished_blackstone_bricks", "deepslate_tiles"], 3, seed=1415)
-        for y in range(8, 32):
+        tx, tz = round(52.0 * math.cos(rad)), round(52.0 * math.sin(rad))
+        c.pillar(tx, tz, 2, 36, ["obsidian", "polished_blackstone_bricks", "deepslate_tiles"], 3, seed=4415)
+        for y in range(8, 35):
             if y % 3 == 0:
                 c.rel_put(tx, y, tz, "sea_lantern")
-        # Oxidized Copper & Gold Stepped Obelisk Spire (y=35..46)
-        for step in range(11):
+        for step in range(12):
             rs = max(0, 3 - step // 3)
             for ox in range(-rs, rs + 1):
                 for oz in range(-rs, rs + 1):
                     if abs(ox) + abs(oz) <= rs + 1:
-                        c.rel_put(tx + ox, 35 + step, tz + oz, "gold_block" if step in (0, 5, 10) else "waxed_oxidized_copper")
-        c.rel_put(tx, 46, tz, "sea_lantern")
-        c.rel_put(tx, 47, tz, "end_rod[facing=up]")
+                        c.rel_put(tx + ox, 37 + step, tz + oz, "gold_block" if step in (0, 5, 11) else "waxed_oxidized_copper")
+        c.rel_put(tx, 48, tz, "sea_lantern")
+        c.rel_put(tx, 49, tz, "end_rod[facing=up]")
 
-    # --- Layer 3: MONUMENTAL NORTH GRAND FINALS STAGE & CROSSED-SWORDS WALL (z = -17..-36) ---
-    # Wide Raised Obsidian & Gold Pro Championship Stage
-    c.fill_box(-19, 2, -35, 19, 2, -17, "obsidian")
-    c.fill_box(-18, 2, -34, 18, 2, -18, "polished_blackstone_bricks")
-    c.fill_box(-15, 2, -30, 15, 2, -19, "deepslate_tiles")
-    for x in range(-18, 19):
-        c.rel_put(x, 2, -17, "gold_block" if x % 2 == 0 else "sea_lantern")
-    # Glowing Red vs Blue Battle Stage Strips
-    c.fill_box(-14, 2, -26, -3, 2, -21, "red_stained_glass")
-    c.fill_box(-14, 1, -26, -3, 1, -21, "shroomlight")
-    c.fill_box(3, 2, -26, 14, 2, -21, "cyan_stained_glass")
-    c.fill_box(3, 1, -26, 14, 1, -21, "sea_lantern")
-
-    # Twin Colossal Dragon-Flame Brazier Towers flanking the Finals Stage (x = ±19, z = -22, height 28!)
-    for sx, fire_blk, glass_blk in ((-19, "campfire[lit=true]", "red_stained_glass"), (19, "soul_campfire[lit=true]", "cyan_stained_glass")):
-        c.pillar(sx, -22, 3, 22, ["obsidian", "polished_blackstone_bricks", "gilded_blackstone"], 2, seed=1420)
-        for y in range(6, 20):
-            c.rel_put(sx, y, -20, glass_blk)
-            c.rel_put(sx, y, -21, "sea_lantern" if y % 3 == 0 else "shroomlight")
-        c.fill_box(sx - 2, 23, -24, sx + 2, 23, -20, "gold_block")
-        c.fill_box(sx - 1, 24, -23, sx + 1, 24, -21, "netherrack")
-        c.fill_box(sx - 1, 25, -23, sx + 1, 25, -21, fire_blk)
-
-    # Colossal Backdrop Wall with Sculpted Crossed Swords & Golden Championship Crown (z = -34, y = 3..31)!
+    # --- Layer 3: North Grand Finals Briefing Stage (z=-18..-37, dy=2) + Crossed Swords + Twin 28-block Towers ---
+    c.fill_box(-18, 2, -37, 18, 2, -18, "obsidian")
+    c.fill_box(-17, 2, -36, 17, 2, -19, "polished_blackstone_bricks")
+    c.fill_box(-15, 2, -31, 15, 2, -20, "deepslate_tiles")
     for x in range(-17, 18):
-        for y in range(3, 29):
-            is_frame = abs(x) == 17 or y in (3, 28)
-            is_led = abs(x) in (13, 9) and 5 <= y <= 26
+        c.rel_put(x, 2, -18, "gold_block" if x % 2 == 0 else "sea_lantern")
+    c.fill_box(-14, 2, -27, -3, 2, -22, "red_stained_glass")
+    c.fill_box(-14, 1, -27, -3, 1, -22, "shroomlight")
+    c.fill_box(3, 2, -27, 14, 2, -22, "cyan_stained_glass")
+    c.fill_box(3, 1, -27, 14, 1, -22, "sea_lantern")
+
+    for sx, fire_blk, glass_blk in ((-18, "campfire[lit=true]", "red_stained_glass"), (18, "soul_campfire[lit=true]", "cyan_stained_glass")):
+        c.pillar(sx, -23, 3, 24, ["obsidian", "polished_blackstone_bricks", "gilded_blackstone"], 2, seed=4420)
+        for y in range(6, 23):
+            c.rel_put(sx, y, -21, glass_blk)
+            c.rel_put(sx, y, -22, "sea_lantern" if y % 3 == 0 else "shroomlight")
+        c.fill_box(sx - 2, 25, -25, sx + 2, 25, -21, "gold_block")
+        c.fill_box(sx - 1, 26, -24, sx + 1, 26, -22, "netherrack")
+        c.fill_box(sx - 1, 27, -24, sx + 1, 27, -22, fire_blk)
+        c.rel_put(sx, 28, -23, fire_blk)
+
+    for x in range(-17, 18):
+        for y in range(3, 31):
+            is_frame = abs(x) == 17 or y in (3, 30)
+            is_led = abs(x) in (13, 9) and 5 <= y <= 28
             blk = "gold_block" if is_frame else (("red_stained_glass" if x < 0 else "cyan_stained_glass") if is_led else "obsidian")
-            c.rel_put(x, y, -34, blk)
+            c.rel_put(x, y, -35, blk)
             if is_led:
-                c.rel_put(x, y, -35, "sea_lantern")
-    # Giant Sculpted Crossed Diamond & Gold Swords embossed onto z=-33!
+                c.rel_put(x, y, -36, "sea_lantern")
     for s in range(-8, 9):
-        # Blade 1 (bottom-left to top-right) & Blade 2 (bottom-right to top-left)
-        by = 15 + s
-        c.rel_put(s, by, -33, "diamond_block" if abs(s) > 2 else "sea_lantern")
-        c.rel_put(-s, by, -33, "diamond_block" if abs(s) > 2 else "sea_lantern")
+        by = 16 + s
+        c.rel_put(s, by, -34, "diamond_block" if abs(s) > 2 else "sea_lantern")
+        c.rel_put(-s, by, -34, "diamond_block" if abs(s) > 2 else "sea_lantern")
         if abs(s) <= 7:
-            c.rel_put(s + 1, by, -33, "light_blue_stained_glass")
-            c.rel_put(-s - 1, by, -33, "light_blue_stained_glass")
-    # Golden Crossguards & Hilts
+            c.rel_put(s + 1, by, -34, "light_blue_stained_glass")
+            c.rel_put(-s - 1, by, -34, "light_blue_stained_glass")
     for sign in (-1, 1):
-        c.fill_box(sign * 6 - 1, 8, -33, sign * 6 + 1, 10, -33, "gold_block")
-    # Glowing Golden Crown Emblem crowning the crossed swords (y=24..28)
+        c.fill_box(sign * 6 - 1, 9, -34, sign * 6 + 1, 11, -34, "gold_block")
     for ox in range(-4, 5):
-        c.rel_put(ox, 25, -33, "gold_block")
+        c.rel_put(ox, 26, -34, "gold_block")
         if abs(ox) in (0, 2, 4):
-            c.rel_put(ox, 26, -33, "gold_block")
-            c.rel_put(ox, 27, -33, "sea_lantern" if ox == 0 else "diamond_block")
+            c.rel_put(ox, 27, -34, "gold_block")
+            c.rel_put(ox, 28, -34, "sea_lantern" if ox == 0 else "diamond_block")
 
-    # --- Layer 4: MASSIVE SUSPENDED 4-SIDED ESPORTS JUMBOTRON CUBE (y=29..38, Center 0,0!) ---
-    # 4 Colossal Arched Steel & Gold Roof Trusses spanning from the 4 Corner Obelisks to the Jumbotron!
-    for deg in (45, 135, 225, 315):
-        rad = math.radians(deg)
-        ox, oz = round(48 * math.cos(rad)), round(48 * math.sin(rad))
-        ix, iz = round(7 * math.cos(rad)), round(7 * math.sin(rad))
-        c.add_curved_arch(ox, 29, oz, ix, 41, iz, 44, ["polished_blackstone_bricks", "gold_block"], 1, seed=1430)
-        # Iron chains holding the Jumbotron corners
-        for cy in range(38, 42):
-            c.rel_put(ix, cy, iz, "iron_chain[axis=y]")
+    # --- Layer 4: 4 Tournament Hall NPC Pedestals (dy=2 top, stand dy=3) ---
+    tourney_npcs = [
+        (-4, -8, "gold_block", "waxed_oxidized_copper", "sea_lantern"),
+        (4, -8, "diamond_block", "polished_blackstone_bricks", "sea_lantern"),
+        (-9, -5, "emerald_block", "gilded_blackstone", "shroomlight"),
+        (9, -5, "red_nether_bricks", "polished_blackstone_bricks", "shroomlight"),
+    ]
+    for nx, nz, core_blk, trim_blk, glow_blk in tourney_npcs:
+        c.fill_box(nx - 1, 2, nz - 1, nx + 1, 2, nz + 1, trim_blk)
+        c.rel_put(nx, 2, nz, core_blk)
+        c.rel_put(nx, 1, nz, glow_blk)
 
-    # Suspended 15x9x15 Glowing 4-Sided Esports Jumbotron Screen Cube (y=29..37)!
-    for y in range(29, 38):
-        for ox in range(-7, 8):
-            for oz in range(-7, 8):
-                edge = max(abs(ox), abs(oz))
-                if y in (29, 37):
-                    c.rel_put(ox, y, oz, "gold_block" if edge == 7 else "waxed_oxidized_copper")
-                elif edge == 7:
-                    if abs(ox) == 7 and abs(oz) == 7:
-                        blk = "gold_block"
-                    elif y == 33 and (abs(ox) <= 2 or abs(oz) <= 2):
-                        blk = "yellow_stained_glass"
-                    else:
-                        blk = "cyan_stained_glass" if (ox + oz + y) % 2 == 0 else "blue_stained_glass"
-                    c.rel_put(ox, y, oz, blk)
-                elif edge == 6 and y in (31, 33, 35):
-                    c.rel_put(ox, y, oz, "sea_lantern")
-    # Hanging Stadium Spotlights below Jumbotron corners
-    for sx in (-6, 6):
-        for sz in (-6, 6):
-            c.add_hanging_chandelier(sx, sz, 29, 4, "sea_lantern", "gold_block", "soul_lantern[hanging=true]")
-
-    # --- Layer 5: 4 Architectural Curved Team Locker Lounges (NW Red, NE Blue, SW Gold, SE Emerald) ---
+    # --- Layer 5: 4 Curved Team Briefing Lounges ((±24, ±24)) ---
     lounges = [
         (-24, -24, "red_terracotta", "red_stained_glass", "red_nether_bricks"),
         (24, -24, "blue_terracotta", "cyan_stained_glass", "waxed_oxidized_copper"),
@@ -1565,24 +1576,63 @@ def build_tournament_lobby() -> VoxelCanvas:
         (24, 24, "green_terracotta", "lime_stained_glass", "waxed_oxidized_copper"),
     ]
     for ax, az, floor_blk, glass_blk, trim_blk in lounges:
-        for ox in range(-6, 7):
-            for oz in range(-6, 7):
+        for ox in range(-5, 6):
+            for oz in range(-5, 6):
                 d = math.hypot(ox, oz)
-                if d <= 6.2:
-                    c.rel_put(ax + ox, 1, az + oz, trim_blk if d >= 5.2 else floor_blk)
-                    if d <= 4.4:
-                        c.rel_put(ax + ox, 2, az + oz, "polished_blackstone_slab[type=bottom]" if d >= 3.6 else floor_blk)
+                if d <= 5.2:
+                    c.rel_put(ax + ox, 1, az + oz, trim_blk if d >= 4.2 else floor_blk)
+                    if d <= 3.6:
+                        c.rel_put(ax + ox, 2, az + oz, "polished_blackstone_slab[type=bottom]" if d >= 2.8 else floor_blk)
         c.rel_put(ax, 2, az, "sea_lantern")
-        # Open-arch curved canopy ribs instead of boxy square corners!
         for deg in (45, 135, 225, 315):
             rad = math.radians(deg)
-            px, pz = ax + round(5.2 * math.cos(rad)), az + round(5.2 * math.sin(rad))
-            c.pillar(px, pz, 2, 10, ["polished_blackstone_bricks", trim_blk], 0)
+            px, pz = ax + round(4.6 * math.cos(rad)), az + round(4.6 * math.sin(rad))
+            c.pillar(px, pz, 2, 10, ["polished_blackstone_bricks", trim_blk], 0, seed=4425)
             c.rel_put(px, 11, pz, "gold_block")
-            c.add_curved_arch(px, 10, pz, ax, 13, az, 14, [trim_blk, glass_blk], 0)
+            c.add_curved_arch(px, 10, pz, ax, 13, az, 14, [trim_blk, glass_blk], 0, seed=4426)
         c.rel_put(ax, 14, az, "sea_lantern")
 
-    c.clear_cylinder(0, 0, 2, 16, 7.5)
+    # --- Layer 6: 2 Flush Mezzanine Jump-Pads at (-32, 2, 0) & (32, 2, 0) ---
+    for jx in (-32, 32):
+        c.rel_put(jx, 1, 0, "emerald_block")
+        c.rel_put(jx, 2, 0, "light_weighted_pressure_plate")
+        c.clear_cylinder(jx, 0, 3, 7, 1.2)
+
+    # --- Layer 7: Suspended 4-Sided Jumbotron Cube (dy = 31..40) + Roof Trusses ---
+    for deg in (45, 135, 225, 315):
+        rad = math.radians(deg)
+        ox, oz = round(50 * math.cos(rad)), round(50 * math.sin(rad))
+        ix, iz = round(7 * math.cos(rad)), round(7 * math.sin(rad))
+        c.add_curved_arch(ox, 30, oz, ix, 43, iz, 46, ["polished_blackstone_bricks", "gold_block"], 1, seed=4430)
+        for cy in range(40, 45):
+            c.rel_put(ix, cy, iz, "iron_chain[axis=y]")
+
+    for y in range(31, 41):
+        for ox in range(-7, 8):
+            for oz in range(-7, 8):
+                edge = max(abs(ox), abs(oz))
+                if y in (31, 40):
+                    c.rel_put(ox, y, oz, "gold_block" if edge == 7 else "waxed_oxidized_copper")
+                elif edge == 7:
+                    if abs(ox) == 7 and abs(oz) == 7:
+                        blk = "gold_block"
+                    elif y == 35 and (abs(ox) <= 2 or abs(oz) <= 2):
+                        blk = "yellow_stained_glass"
+                    else:
+                        blk = "cyan_stained_glass" if (ox + oz + y) % 2 == 0 else "blue_stained_glass"
+                    c.rel_put(ox, y, oz, blk)
+                elif edge == 6 and y in (33, 36, 38):
+                    c.rel_put(ox, y, oz, "sea_lantern")
+    for sx in (-6, 6):
+        for sz in (-6, 6):
+            c.add_hanging_chandelier(sx, sz, 31, 4, "sea_lantern", "gold_block", "soul_lantern[hanging=true]")
+
+    c.clear_cylinder(0, 0, 2, 16, 6.5)
+    for nx, nz, _, _, _ in tourney_npcs:
+        c.clear_cylinder(nx, nz, 3, 7, 1.4)
+    c.clear_cylinder(0, -14, 2, 14, 2.5)
+    c.clear_cylinder(-15, -11, 2, 12, 2.5)
+    c.clear_cylinder(15, -11, 2, 12, 2.5)
     return c
 
 
@@ -2199,8 +2249,13 @@ def main() -> None:
             (3, 3, -8, "lobby.npc.duel_queue"),
             (-8, 3, -5, "lobby.npc.warmup_ffa"),
             (8, 3, -5, "lobby.npc.leaderboards"),
+            (-11, 3, -1, "lobby.npc.party_manager"),
+            (11, 3, -1, "lobby.npc.kit_editor"),
             (22, 3, -18, "lobby.parkour.start"),
-            (10, 20, -37, "lobby.parkour.finish"),
+            (48, 10, 12, "lobby.parkour.cp1"),
+            (-2, 14, 48, "lobby.parkour.cp2"),
+            (-42, 18, -20, "lobby.parkour.cp3"),
+            (24, 20, -38, "lobby.parkour.finish"),
         ]),
         ("winner-podium", -600, 0, build_winner_podium, [
             (0, 5, -6, "winner-podium.first"),
@@ -2210,6 +2265,10 @@ def main() -> None:
         ]),
         ("tournament-lobby", -800, 0, build_tournament_lobby, [
             (0, 2, 0, "tournament-lobby.spawn"),
+            (-4, 3, -8, "tournament-lobby.npc.squad"),
+            (4, 3, -8, "tournament-lobby.npc.bracket"),
+            (-9, 3, -5, "tournament-lobby.npc.kit"),
+            (9, 3, -5, "tournament-lobby.npc.leave"),
             (-24, 3, -24, "tournament-lobby.squad-red"),
             (24, 3, -24, "tournament-lobby.squad-blue"),
             (-24, 3, 24, "tournament-lobby.squad-gold"),

@@ -1,12 +1,23 @@
 package network.clasher.events.match;
 
+import network.clasher.events.arena.ArenaManager;
+import network.clasher.events.command.EventCommands;
+import network.clasher.events.hud.EventHudManager;
 import network.clasher.events.model.Arena;
 import network.clasher.events.notify.DiscordWebhookNotifier;
 import network.clasher.events.schedule.EventScheduler;
 import network.clasher.events.stats.EloCalculator;
+import network.clasher.events.storage.DataStore;
+import org.bukkit.command.Command;
+import org.bukkit.command.CommandSender;
 import org.bukkit.configuration.file.YamlConfiguration;
+import org.bukkit.entity.Player;
+import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Test;
 
+import java.io.File;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
 import java.time.LocalTime;
 import java.util.List;
 
@@ -102,5 +113,75 @@ final class EloAndSecurityTest {
         assertEquals("nethpot", EventScheduler.selectNextMode(rot, 3));
 
         assertEquals("hello \\\"world\\\"\\nline2", DiscordWebhookNotifier.esc("hello \"world\"\nline2"));
+    }
+
+    @Test
+    void configAndPomAlignOnVersionAndLobbyProtectionRadius() throws Exception {
+        File pomFile = new File("pom.xml");
+        assertTrue(pomFile.isFile());
+        String pomText = Files.readString(pomFile.toPath());
+        assertTrue(pomText.contains("<version>3.1.1</version>"), "pom.xml must specify version 3.1.1");
+
+        File configFile = new File("src/main/resources/config.yml");
+        assertTrue(configFile.isFile());
+        String configText = Files.readString(configFile.toPath());
+        assertTrue(configText.contains("v3.1.1"), "config.yml header must align with v3.1.1");
+
+        YamlConfiguration cfg = YamlConfiguration.loadConfiguration(configFile);
+        assertEquals(74, cfg.getInt("lobby-protection.radius"),
+                "lobby-protection.radius must be 74 to cover the 144x144 Celestial Zenith Citadel");
+        assertEquals(ArenaManager.LOBBY_ORIGIN_X + 0.5, cfg.getDouble("locations.lobby.x"), 1e-6);
+        assertEquals(ArenaManager.LOBBY_ORIGIN_Y + 2.0, cfg.getDouble("locations.lobby.y"), 1e-6);
+        assertEquals(ArenaManager.LOBBY_ORIGIN_Z + 0.5, cfg.getDouble("locations.lobby.z"), 1e-6);
+        assertEquals(180.0, cfg.getDouble("locations.lobby.yaw"), 1e-6);
+        assertEquals(ArenaManager.TOURNAMENT_LOBBY_ORIGIN_X + 0.5, cfg.getDouble("locations.tournament-lobby.x"), 1e-6);
+        assertEquals(ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Y + 2.0, cfg.getDouble("locations.tournament-lobby.y"), 1e-6);
+        assertEquals(ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Z + 0.5, cfg.getDouble("locations.tournament-lobby.z"), 1e-6);
+        assertEquals(180.0, cfg.getDouble("locations.tournament-lobby.yaw"), 1e-6);
+    }
+
+    @Test
+    void normalizesHubAndArenaStructureIds() {
+        assertEquals("lobby", ArenaManager.normalizeStructureId("spawn"));
+        assertEquals("lobby", ArenaManager.normalizeStructureId("lobby.schem"));
+        assertEquals("tournament-lobby", ArenaManager.normalizeStructureId("tourney"));
+        assertEquals("tournament-lobby", ArenaManager.normalizeStructureId("tlobby"));
+        assertEquals("tournament-lobby", ArenaManager.normalizeStructureId("tournament-lobby.schem"));
+        assertEquals("winner-podium", ArenaManager.normalizeStructureId("podium"));
+        assertEquals("winner-podium", ArenaManager.normalizeStructureId("winner"));
+        assertEquals("nethpot", ArenaManager.normalizeStructureId("nethpot.schem"));
+        assertEquals("", ArenaManager.normalizeStructureId(null));
+    }
+
+    @Test
+    void hudLobbySidebarAndEventParkourTabCompletionContractsWork() {
+        EventHudManager hud = new EventHudManager(null);
+        DataStore.PlayerStats stats = new DataStore.PlayerStats(3, 12, 4, 1140, 2, 3);
+        // Null and offline players return cleanly without touching Bukkit server globals
+        assertDoesNotThrow(() -> hud.updateLobbySidebar(null, false, "<gray>Idle</gray>", 10, 2, 1, 14_500L, stats));
+        Player offlineProxy = (Player) Proxy.newProxyInstance(Player.class.getClassLoader(),
+                new Class<?>[]{Player.class}, (p, method, args) -> switch (method.getName()) {
+                    case "isOnline" -> false;
+                    default -> throw new AssertionError("Unexpected Player call: " + method.getName());
+                });
+        assertDoesNotThrow(() -> hud.updateLobbySidebar(offlineProxy, true, "<green>Event Open</green>", 15, 3, 2, 0L, stats));
+
+        EventCommands cmds = new EventCommands(null, null, null, null, null);
+        CommandSender sender = (CommandSender) Proxy.newProxyInstance(CommandSender.class.getClassLoader(),
+                new Class<?>[]{CommandSender.class}, (p, method, args) -> switch (method.getName()) {
+                    case "hasPermission" -> false;
+                    default -> null;
+                });
+        Command eventCmd = new Command("event") {
+            @Override
+            public boolean execute(@NotNull CommandSender s, @NotNull String label, @NotNull String[] args) {
+                return false;
+            }
+        };
+
+        List<String> rootSubs = cmds.onTabComplete(sender, eventCmd, "event", new String[]{"p"});
+        assertTrue(rootSubs.contains("parkour"), "/event tab completion must include parkour");
+        assertEquals(List.of("restart"), cmds.onTabComplete(sender, eventCmd, "event", new String[]{"parkour", ""}));
+        assertEquals(List.of("sword", "crystal", "leave"), cmds.onTabComplete(sender, eventCmd, "event", new String[]{"ffa", ""}));
     }
 }

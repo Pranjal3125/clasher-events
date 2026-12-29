@@ -25,6 +25,7 @@ import org.bukkit.event.entity.EntityDamageByEntityEvent;
 import org.bukkit.event.entity.EntityDamageEvent;
 import org.bukkit.event.player.PlayerArmorStandManipulateEvent;
 import org.bukkit.event.player.PlayerInteractAtEntityEvent;
+import org.bukkit.event.player.PlayerInteractEntityEvent;
 import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.event.world.EntitiesLoadEvent;
 import org.bukkit.inventory.EquipmentSlot;
@@ -47,23 +48,35 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Native Paper 26.2 Clickable Lobby NPC Statues — ZERO external NPC plugins (Citizens/FancyNpcs) required!
- * Spawns 4 non-persistent, zero-tick-overhead (setCanTick=false) armored hero statues in front of Lobby spawn:
- *  1. JOIN EVENT        (-399.5, 102, -2.5) -> joins registration, spectates a live event or opens mode voting
- *  2. 1v1 DUEL QUEUE    (-401.5, 102, -7.5) -> opens 1v1 Auto-Queue GUI (shows live queued & fighting counts!)
- *  3. WARMUP FFA PITS   (-397.5, 102, -7.5) -> opens Sword vs Deep Crystal Terrain FFA Selector GUI!
- *  4. STATS & KIT EDITOR (-394.5, 102, -6.5) -> Click: Leaderboards GUI | Shift-Click: Kit Layout Editor!
+ * Native Paper 26.2 Clickable Lobby & Tournament Hall NPC Statues (v3.1.0) — ZERO external NPC plugins required!
+ * Spawns 6 non-persistent, zero-tick-overhead (setCanTick=false) Hero NPCs in the Celestial Zenith Main Lobby
+ * and 4 Concierge NPCs in the Colosseum Tournament Hall (10 total) with independent per-hub chunk isolation:
  *
- * Anti-Lag / Anti-Duplication Guarantees (v2.7.1):
- *  - Entities are NEVER persisted to chunk NBT (setPersistent(false)) so chunk unloads / restarts can NEVER stack duplicates.
- *  - Chunks are ALWAYS loaded BEFORE purging legacy persistent entities on startup/respawn.
- *  - The 5s label refresh NEVER force-loads unloaded chunks and skips redundant metadata updates via text caching.
- *  - EntitiesLoadEvent immediately destroys any stale persistent NPCs left over from earlier versions.
+ * Main Lobby (-400, 100, 0):
+ *  1. join_event    (-402.5, 103.0, -7.5)
+ *  2. duel_queue    (-396.5, 103.0, -7.5)
+ *  3. warmup_ffa    (-407.5, 103.0, -4.5)
+ *  4. leaderboards  (-391.5, 103.0, -4.5)
+ *  5. party_manager (-410.5, 103.0, -0.5)
+ *  6. kit_editor    (-388.5, 103.0, -0.5)
+ *
+ * Tournament Hall (-800, 100, 0):
+ *  7. tourney_squad   (-803.5, 103.0, -7.5)
+ *  8. tourney_bracket (-795.5, 103.0, -7.5)
+ *  9. tourney_kit     (-808.5, 103.0, -4.5)
+ * 10. tourney_leave   (-790.5, 103.0, -4.5)
  */
 public final class LobbyNpcManager implements Listener {
     private static final Color LABEL_BG = Color.fromARGB(120, 8, 12, 22);
     private static final Display.Brightness FULL_BRIGHT = new Display.Brightness(15, 15);
-    private static final List<String> ALL_NPC_IDS = List.of("join_event", "duel_queue", "warmup_ffa", "leaderboards");
+    private static final List<String> MAIN_NPC_IDS = List.of(
+            "join_event", "duel_queue", "warmup_ffa", "leaderboards", "party_manager", "kit_editor"
+    );
+    private static final List<String> TOURNEY_NPC_IDS = List.of(
+            "tourney_squad", "tourney_bracket", "tourney_kit", "tourney_leave"
+    );
+    private static final Set<String> MAIN_NPC_SET = new HashSet<>(MAIN_NPC_IDS);
+    private static final Set<String> TOURNEY_NPC_SET = new HashSet<>(TOURNEY_NPC_IDS);
 
     private final JavaPlugin plugin;
     private final ArenaManager arenas;
@@ -78,7 +91,8 @@ public final class LobbyNpcManager implements Listener {
     private final Map<String, UUID> activeLabels = new HashMap<>();
     private final Map<String, String> lastLabelText = new HashMap<>();
     private BukkitTask refreshTask;
-    private boolean pendingSpawnCheck;
+    private boolean pendingMainSpawnCheck;
+    private boolean pendingTourneySpawnCheck;
 
     public LobbyNpcManager(
             JavaPlugin plugin,
@@ -104,7 +118,7 @@ public final class LobbyNpcManager implements Listener {
 
     public void start() {
         stop();
-        // Refresh live labels every 5 seconds — ONLY while Lobby chunks are already loaded!
+        // Refresh live labels every 5 seconds — ONLY for hubs whose chunks are already loaded!
         refreshTask = Bukkit.getScheduler().runTaskTimer(plugin, this::refreshLiveLabelsOnly, 100L, 100L);
     }
 
@@ -116,27 +130,44 @@ public final class LobbyNpcManager implements Listener {
     }
 
     /**
-     * Loads Lobby NPC chunks FIRST so any stacked legacy persistent entities are 100% purged,
-     * then spawns exactly 4 clean non-persistent hero NPCs + 4 status labels.
+     * Loads Main Lobby and Tournament Hall NPC chunks, purges any stacked legacy persistent entities,
+     * and spawns all 6 Main Lobby Hero NPCs + 4 Tournament Hall Concierge NPCs cleanly.
      */
     public void respawnAll() {
         World world = Bukkit.getWorld(arenas.sharedWorldName());
         if (world == null) return;
 
-        // CRITICAL: Load all Lobby NPC chunks BEFORE purging so saved persistent entities from older versions are removed!
-        loadNpcChunks(world);
+        loadChunks(world, mainNpcChunkCoords());
+        loadChunks(world, tourneyNpcChunkCoords());
         int purged = purgeAllInWorld(world);
-        if (purged > 8) {
+        if (purged > 20) {
             plugin.getLogger().info("Cleaned up " + purged + " legacy/duplicate Lobby NPC entities.");
         }
         if (!isEnabled()) return;
 
+        spawnMainLobbyNpcs(world);
+        spawnTourneyLobbyNpcs(world);
+    }
+
+    private void respawnMainLobby(World world) {
+        if (!isEnabled()) return;
+        purgeHubInChunks(world, mainNpcChunkCoords(), MAIN_NPC_SET);
+        spawnMainLobbyNpcs(world);
+    }
+
+    private void respawnTourneyLobby(World world) {
+        if (!isEnabled()) return;
+        purgeHubInChunks(world, tourneyNpcChunkCoords(), TOURNEY_NPC_SET);
+        spawnTourneyLobbyNpcs(world);
+    }
+
+    private void spawnMainLobbyNpcs(World world) {
         int lx = ArenaManager.LOBBY_ORIGIN_X;
         int ly = ArenaManager.LOBBY_ORIGIN_Y;
         int lz = ArenaManager.LOBBY_ORIGIN_Z;
         if (world.getBlockAt(lx, ly + 1, lz).getType().isAir()) return;
 
-        // 4 Elevated Symmetric Hero NPC Pedestals (y=ly+2 pedestal top -> NPC stands cleanly at y=ly+3.0 facing spawn!)
+        // 6-Pedestal Hero NPC Concierge Crescent (pedestal dy=2, stand dy=3.0)
         spawnHeroNpc(world, new Location(world, lx - 2.5, ly + 3.0, lz - 7.5, -20.5f, 0f),
                 "join_event",
                 Material.GOLDEN_HELMET, Material.GOLDEN_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.GOLDEN_BOOTS,
@@ -160,6 +191,50 @@ public final class LobbyNpcManager implements Listener {
                 Material.GOLDEN_HELMET, Material.GOLDEN_CHESTPLATE, Material.GOLDEN_LEGGINGS, Material.GOLDEN_BOOTS,
                 Material.NETHER_STAR, Material.WRITABLE_BOOK,
                 buildLeaderboardsLabel());
+
+        spawnHeroNpc(world, new Location(world, lx - 10.5, ly + 3.0, lz - 0.5, -85.0f, 0f),
+                "party_manager",
+                Material.LEATHER_HELMET, Material.IRON_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS,
+                Material.CAKE, Material.AMETHYST_SHARD,
+                buildPartyManagerLabel());
+
+        spawnHeroNpc(world, new Location(world, lx + 11.5, ly + 3.0, lz - 0.5, 85.0f, 0f),
+                "kit_editor",
+                Material.IRON_HELMET, Material.CHAINMAIL_CHESTPLATE, Material.IRON_LEGGINGS, Material.IRON_BOOTS,
+                Material.ANVIL, Material.ENCHANTED_BOOK,
+                buildKitEditorLabel());
+    }
+
+    private void spawnTourneyLobbyNpcs(World world) {
+        int tx = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_X;
+        int ty = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Y;
+        int tz = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Z;
+        if (world.getBlockAt(tx, ty + 1, tz).getType().isAir()) return;
+
+        // 4 Clickable Tournament Hall Concierge NPCs (pedestal dy=2, stand dy=3.0)
+        spawnHeroNpc(world, new Location(world, tx - 3.5, ty + 3.0, tz - 7.5, -22.0f, 0f),
+                "tourney_squad",
+                Material.GOLDEN_HELMET, Material.DIAMOND_CHESTPLATE, Material.GOLDEN_LEGGINGS, Material.GOLDEN_BOOTS,
+                Material.TOTEM_OF_UNDYING, Material.SHIELD,
+                buildTourneySquadLabel());
+
+        spawnHeroNpc(world, new Location(world, tx + 4.5, ty + 3.0, tz - 7.5, 22.0f, 0f),
+                "tourney_bracket",
+                Material.NETHERITE_HELMET, Material.NETHERITE_CHESTPLATE, Material.NETHERITE_LEGGINGS, Material.NETHERITE_BOOTS,
+                Material.FILLED_MAP, Material.NETHER_STAR,
+                buildTourneyBracketLabel());
+
+        spawnHeroNpc(world, new Location(world, tx - 8.5, ty + 3.0, tz - 4.5, -58.0f, 0f),
+                "tourney_kit",
+                Material.DIAMOND_HELMET, Material.IRON_CHESTPLATE, Material.DIAMOND_LEGGINGS, Material.IRON_BOOTS,
+                Material.ANVIL, Material.BELL,
+                buildTourneyKitLabel());
+
+        spawnHeroNpc(world, new Location(world, tx + 9.5, ty + 3.0, tz - 4.5, 58.0f, 0f),
+                "tourney_leave",
+                Material.IRON_HELMET, Material.LEATHER_CHESTPLATE, Material.IRON_LEGGINGS, Material.LEATHER_BOOTS,
+                Material.DARK_OAK_DOOR, Material.ENDER_PEARL,
+                buildTourneyLeaveLabel());
     }
 
     private void refreshLiveLabelsOnly() {
@@ -167,22 +242,35 @@ public final class LobbyNpcManager implements Listener {
         World world = Bukkit.getWorld(arenas.sharedWorldName());
         if (world == null) return;
 
-        // NEVER force-load unloaded chunks when nobody is in Lobby!
-        if (!areAllNpcChunksLoaded(world)) {
-            return;
+        // Per-hub isolation: Main Lobby updates independently even if Tournament Hall is unloaded!
+        int lx = ArenaManager.LOBBY_ORIGIN_X;
+        int ly = ArenaManager.LOBBY_ORIGIN_Y;
+        int lz = ArenaManager.LOBBY_ORIGIN_Z;
+        if (areChunksLoaded(world, mainNpcChunkCoords()) && !world.getBlockAt(lx, ly + 1, lz).getType().isAir()) {
+            if (!trackedEntitiesAlive(world, MAIN_NPC_IDS)) {
+                respawnMainLobby(world);
+            } else {
+                pruneUntrackedDuplicatesInChunks(world, mainNpcChunkCoords(), MAIN_NPC_SET);
+                updateLabelsFor(MAIN_NPC_IDS);
+            }
         }
 
-        // Verify all 4 tracked stands + labels are alive; if chunks previously unloaded non-persistent NPCs, cleanly respawn!
-        if (!allTrackedEntitiesAlive(world)) {
-            respawnAll();
-            return;
+        // Per-hub isolation: Tournament Hall updates independently even if Main Lobby is unloaded!
+        int tx = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_X;
+        int ty = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Y;
+        int tz = ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Z;
+        if (areChunksLoaded(world, tourneyNpcChunkCoords()) && !world.getBlockAt(tx, ty + 1, tz).getType().isAir()) {
+            if (!trackedEntitiesAlive(world, TOURNEY_NPC_IDS)) {
+                respawnTourneyLobby(world);
+            } else {
+                pruneUntrackedDuplicatesInChunks(world, tourneyNpcChunkCoords(), TOURNEY_NPC_SET);
+                updateLabelsFor(TOURNEY_NPC_IDS);
+            }
         }
+    }
 
-        // Remove any rogue duplicate entities in loaded chunks that aren't our 4 tracked UUIDs
-        pruneUntrackedDuplicatesInLoadedChunks(world);
-
-        // Update label text ONLY when content actually changed (zero wasted entity metadata packets!)
-        for (String id : ALL_NPC_IDS) {
+    private void updateLabelsFor(List<String> npcIds) {
+        for (String id : npcIds) {
             UUID labelId = activeLabels.get(id);
             if (labelId == null) continue;
             Entity entity = Bukkit.getEntity(labelId);
@@ -201,6 +289,12 @@ public final class LobbyNpcManager implements Listener {
             case "duel_queue" -> buildDuelQueueLabel();
             case "warmup_ffa" -> buildWarmupFfaLabel();
             case "leaderboards" -> buildLeaderboardsLabel();
+            case "party_manager" -> buildPartyManagerLabel();
+            case "kit_editor" -> buildKitEditorLabel();
+            case "tourney_squad" -> buildTourneySquadLabel();
+            case "tourney_bracket" -> buildTourneyBracketLabel();
+            case "tourney_kit" -> buildTourneyKitLabel();
+            case "tourney_leave" -> buildTourneyLeaveLabel();
             default -> "";
         };
     }
@@ -245,9 +339,51 @@ public final class LobbyNpcManager implements Listener {
     }
 
     private String buildLeaderboardsLabel() {
-        return "<gradient:#FFD700:#FDE047><bold>🏆 TOP & KIT EDITOR</bold></gradient>\n"
-                + "<yellow>Click:</yellow> <white>Leaderboards</white>\n"
+        return "<gradient:#FFD700:#FDE047><bold>🏆 LEADERBOARDS</bold></gradient>\n"
+                + "<yellow>Click:</yellow> <white>Top Elo, Wins & Kills</white>\n"
                 + "<aqua>Shift-Click:</aqua> <white>Kit Layout Editor</white>";
+    }
+
+    private String buildPartyManagerLabel() {
+        return "<gradient:#E879F9:#A855F7><bold>👥 PARTY MANAGER</bold></gradient>\n"
+                + "<gray>2v2 / 3v3 / 4v4 & Split Duels</gray>\n"
+                + "<green><bold>▶ CLICK TO MANAGE</bold></green>";
+    }
+
+    private String buildKitEditorLabel() {
+        return "<gradient:#2DD4BF:#38BDF8><bold>🛠 KIT LAYOUT EDITOR</bold></gradient>\n"
+                + "<gray>Customize Hotbar & Offhand</gray>\n"
+                + "<green><bold>▶ CLICK TO EDIT KITS</bold></green>";
+    }
+
+    private String buildTourneySquadLabel() {
+        int count = events.squads() != null ? events.squads().allTeams().size() : 0;
+        return "<gradient:#FFD700:#F59E0B><bold>👥 SQUAD MANAGER</bold></gradient>\n"
+                + "<yellow>" + count + " Registered Squads</yellow>\n"
+                + "<green><bold>▶ CLICK TO MANAGE</bold></green>";
+    }
+
+    private String buildTourneyBracketLabel() {
+        return "<gradient:#38BDF8:#22D3EE><bold>🏆 BRACKET & UP NEXT</bold></gradient>\n"
+                + "<gray>Live Matchups & Standings</gray>\n"
+                + "<green><bold>▶ CLICK TO VIEW</bold></green>";
+    }
+
+    private String buildTourneyKitLabel() {
+        if (events.isKitVoteOpen()) {
+            return "<gradient:#A855F7:#38BDF8><bold>🗳 VOTE TOURNEY KIT</bold></gradient>\n"
+                    + "<yellow>" + events.kitVoteRemaining() + "s Remaining</yellow>\n"
+                    + "<green><bold>▶ CLICK TO VOTE</bold></green>";
+        }
+        return "<gradient:#2DD4BF:#22D3EE><bold>🛠 KIT LAYOUT EDITOR</bold></gradient>\n"
+                + "<gray>Active Kit:</gray> <white>" + FormatUtil.escape(events.selectedKit()) + "</white>\n"
+                + "<green><bold>▶ CLICK TO EDIT</bold></green>";
+    }
+
+    private String buildTourneyLeaveLabel() {
+        return "<gradient:#F87171:#EF4444><bold>🚪 LEAVE TOURNAMENT</bold></gradient>\n"
+                + "<gray>Return to Main Spawn Lobby</gray>\n"
+                + "<red><bold>▶ CLICK TO EXIT</bold></red>";
     }
 
     private void spawnHeroNpc(
@@ -269,7 +405,7 @@ public final class LobbyNpcManager implements Listener {
             stand.setCanTick(false);
             stand.setCanMove(false);
             stand.setCollidable(false);
-            stand.setGlowing("join_event".equals(id));
+            stand.setGlowing("join_event".equals(id) || "tourney_bracket".equals(id));
             stand.setBasePlate(false);
             stand.setArms(true);
             stand.setInvulnerable(true);
@@ -288,7 +424,7 @@ public final class LobbyNpcManager implements Listener {
         activeStands.put(id, spawnedStand.getUniqueId());
 
         Location labelLoc = loc.clone().add(0.0, 2.50, 0.0);
-        float labelScale = "join_event".equals(id) ? 1.14f : 1.06f;
+        float labelScale = ("join_event".equals(id) || "tourney_bracket".equals(id)) ? 1.14f : 1.06f;
         Transformation transform = new Transformation(
                 new Vector3f(0f, 0f, 0f),
                 new AxisAngle4f(0f, 0f, 1f, 0f),
@@ -326,24 +462,19 @@ public final class LobbyNpcManager implements Listener {
     public void removeAll() {
         World world = Bukkit.getWorld(arenas.sharedWorldName());
         if (world != null) {
-            loadNpcChunks(world);
+            loadChunks(world, mainNpcChunkCoords());
+            loadChunks(world, tourneyNpcChunkCoords());
             purgeAllInWorld(world);
         }
     }
 
     private int purgeAllInWorld(World world) {
         int removed = 0;
-        // Explicitly read chunk.getEntities() so Paper synchronously loads each entity slice before purging!
-        for (int[] c : npcChunkCoords()) {
-            for (Entity e : world.getChunkAt(c[0], c[1]).getEntities()) {
-                if (e instanceof ArmorStand && e.getPersistentDataContainer().has(npcKey, PersistentDataType.STRING)) {
-                    e.remove();
-                    removed++;
-                } else if (e instanceof TextDisplay && e.getPersistentDataContainer().has(npcLabelKey, PersistentDataType.STRING)) {
-                    e.remove();
-                    removed++;
-                }
-            }
+        for (int[] c : mainNpcChunkCoords()) {
+            removed += purgeAllNpcEntitiesInChunk(world, c[0], c[1]);
+        }
+        for (int[] c : tourneyNpcChunkCoords()) {
+            removed += purgeAllNpcEntitiesInChunk(world, c[0], c[1]);
         }
         for (Entity e : new ArrayList<>(world.getEntitiesByClass(ArmorStand.class))) {
             if (e.isValid() && e.getPersistentDataContainer().has(npcKey, PersistentDataType.STRING)) {
@@ -363,26 +494,77 @@ public final class LobbyNpcManager implements Listener {
         return removed;
     }
 
-    private void pruneUntrackedDuplicatesInLoadedChunks(World world) {
-        Set<UUID> validStands = new HashSet<>(activeStands.values());
-        Set<UUID> validLabels = new HashSet<>(activeLabels.values());
-        for (Entity e : new ArrayList<>(world.getEntitiesByClass(ArmorStand.class))) {
-            if (e.getPersistentDataContainer().has(npcKey, PersistentDataType.STRING) && !validStands.contains(e.getUniqueId())) {
+    private int purgeAllNpcEntitiesInChunk(World world, int cx, int cz) {
+        int removed = 0;
+        for (Entity e : world.getChunkAt(cx, cz).getEntities()) {
+            if (e instanceof ArmorStand && e.getPersistentDataContainer().has(npcKey, PersistentDataType.STRING)) {
                 e.remove();
+                removed++;
+            } else if (e instanceof TextDisplay && e.getPersistentDataContainer().has(npcLabelKey, PersistentDataType.STRING)) {
+                e.remove();
+                removed++;
             }
         }
-        for (Entity e : new ArrayList<>(world.getEntitiesByClass(TextDisplay.class))) {
-            if (e.getPersistentDataContainer().has(npcLabelKey, PersistentDataType.STRING) && !validLabels.contains(e.getUniqueId())) {
-                e.remove();
+        return removed;
+    }
+
+    private void purgeHubInChunks(World world, int[][] chunks, Set<String> hubIds) {
+        for (String id : hubIds) {
+            UUID sid = activeStands.remove(id);
+            if (sid != null) {
+                Entity s = Bukkit.getEntity(sid);
+                if (s != null) s.remove();
+            }
+            UUID lid = activeLabels.remove(id);
+            if (lid != null) {
+                Entity l = Bukkit.getEntity(lid);
+                if (l != null) l.remove();
+            }
+            lastLabelText.remove(id);
+        }
+        for (int[] c : chunks) {
+            if (!world.isChunkLoaded(c[0], c[1])) continue;
+            for (Entity e : world.getChunkAt(c[0], c[1]).getEntities()) {
+                if (e instanceof ArmorStand) {
+                    String id = e.getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);
+                    if (id != null && hubIds.contains(id)) e.remove();
+                } else if (e instanceof TextDisplay) {
+                    String id = e.getPersistentDataContainer().get(npcLabelKey, PersistentDataType.STRING);
+                    if (id != null && hubIds.contains(id)) e.remove();
+                }
             }
         }
     }
 
-    private boolean allTrackedEntitiesAlive(World world) {
-        if (activeStands.size() < ALL_NPC_IDS.size() || activeLabels.size() < ALL_NPC_IDS.size()) {
-            return false;
+    private void pruneUntrackedDuplicatesInChunks(World world, int[][] chunks, Set<String> hubIds) {
+        Set<UUID> validStands = new HashSet<>();
+        Set<UUID> validLabels = new HashSet<>();
+        for (String id : hubIds) {
+            UUID s = activeStands.get(id);
+            UUID l = activeLabels.get(id);
+            if (s != null) validStands.add(s);
+            if (l != null) validLabels.add(l);
         }
-        for (String id : ALL_NPC_IDS) {
+        for (int[] c : chunks) {
+            if (!world.isChunkLoaded(c[0], c[1])) continue;
+            for (Entity e : world.getChunkAt(c[0], c[1]).getEntities()) {
+                if (e instanceof ArmorStand) {
+                    String id = e.getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);
+                    if (id != null && hubIds.contains(id) && !validStands.contains(e.getUniqueId())) {
+                        e.remove();
+                    }
+                } else if (e instanceof TextDisplay) {
+                    String id = e.getPersistentDataContainer().get(npcLabelKey, PersistentDataType.STRING);
+                    if (id != null && hubIds.contains(id) && !validLabels.contains(e.getUniqueId())) {
+                        e.remove();
+                    }
+                }
+            }
+        }
+    }
+
+    private boolean trackedEntitiesAlive(World world, List<String> npcIds) {
+        for (String id : npcIds) {
             UUID sid = activeStands.get(id);
             UUID lid = activeLabels.get(id);
             if (sid == null || lid == null) return false;
@@ -394,13 +576,21 @@ public final class LobbyNpcManager implements Listener {
         return true;
     }
 
-    private int[][] npcChunkCoords() {
-        int lx = ArenaManager.LOBBY_ORIGIN_X;
-        int lz = ArenaManager.LOBBY_ORIGIN_Z;
-        int minCx = (lx - 12) >> 4;
-        int maxCx = (lx + 12) >> 4;
-        int minCz = (lz - 12) >> 4;
-        int maxCz = (lz + 2) >> 4;
+    private int[][] mainNpcChunkCoords() {
+        return chunkGrid(ArenaManager.LOBBY_ORIGIN_X - 12, ArenaManager.LOBBY_ORIGIN_X + 13,
+                ArenaManager.LOBBY_ORIGIN_Z - 10, ArenaManager.LOBBY_ORIGIN_Z + 2);
+    }
+
+    private int[][] tourneyNpcChunkCoords() {
+        return chunkGrid(ArenaManager.TOURNAMENT_LOBBY_ORIGIN_X - 10, ArenaManager.TOURNAMENT_LOBBY_ORIGIN_X + 11,
+                ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Z - 10, ArenaManager.TOURNAMENT_LOBBY_ORIGIN_Z + 2);
+    }
+
+    private static int[][] chunkGrid(int minX, int maxX, int minZ, int maxZ) {
+        int minCx = minX >> 4;
+        int maxCx = maxX >> 4;
+        int minCz = minZ >> 4;
+        int maxCz = maxZ >> 4;
         List<int[]> coords = new ArrayList<>();
         for (int cx = minCx; cx <= maxCx; cx++) {
             for (int cz = minCz; cz <= maxCz; cz++) {
@@ -410,28 +600,28 @@ public final class LobbyNpcManager implements Listener {
         return coords.toArray(new int[0][]);
     }
 
-    private void loadNpcChunks(World world) {
-        for (int[] c : npcChunkCoords()) {
+    private static void loadChunks(World world, int[][] chunks) {
+        for (int[] c : chunks) {
             world.getChunkAt(c[0], c[1]).load();
         }
     }
 
-    private boolean areAllNpcChunksLoaded(World world) {
-        for (int[] c : npcChunkCoords()) {
+    private static boolean areChunksLoaded(World world, int[][] chunks) {
+        for (int[] c : chunks) {
             if (!world.isChunkLoaded(c[0], c[1])) return false;
         }
         return true;
     }
 
-    private boolean isNearLobbyNpcChunk(int chunkX, int chunkZ) {
-        int lx = ArenaManager.LOBBY_ORIGIN_X;
-        int lz = ArenaManager.LOBBY_ORIGIN_Z;
-        return chunkX >= ((lx - 12) >> 4) && chunkX <= ((lx + 12) >> 4)
-                && chunkZ >= ((lz - 12) >> 4) && chunkZ <= ((lz + 2) >> 4);
+    private static boolean isChunkInGrid(int chunkX, int chunkZ, int[][] grid) {
+        for (int[] c : grid) {
+            if (c[0] == chunkX && c[1] == chunkZ) return true;
+        }
+        return false;
     }
 
     // -------------------------------------------------------------------------
-    // Chunk Entity Load Cleanup (wipes any legacy v2.6/v2.7.0 persistent clones)
+    // Chunk Entity Load Cleanup & Per-Hub Restoration
     // -------------------------------------------------------------------------
 
     @EventHandler(priority = EventPriority.MONITOR)
@@ -459,14 +649,28 @@ public final class LobbyNpcManager implements Listener {
             plugin.getLogger().info("Purged " + purged + " stale persistent Lobby NPC entities on chunk load.");
         }
 
-        // When a player walks/teleports into Lobby after chunks unloaded, cleanly restore the 4 non-persistent NPCs once!
-        if (isEnabled() && isNearLobbyNpcChunk(event.getChunk().getX(), event.getChunk().getZ())
-                && !allTrackedEntitiesAlive(world) && !pendingSpawnCheck) {
-            pendingSpawnCheck = true;
+        if (!isEnabled()) return;
+        int cx = event.getChunk().getX();
+        int cz = event.getChunk().getZ();
+
+        if (isChunkInGrid(cx, cz, mainNpcChunkCoords())
+                && !trackedEntitiesAlive(world, MAIN_NPC_IDS) && !pendingMainSpawnCheck) {
+            pendingMainSpawnCheck = true;
             Bukkit.getScheduler().runTaskLater(plugin, () -> {
-                pendingSpawnCheck = false;
-                if (isEnabled() && areAllNpcChunksLoaded(world) && !allTrackedEntitiesAlive(world)) {
-                    respawnAll();
+                pendingMainSpawnCheck = false;
+                if (isEnabled() && areChunksLoaded(world, mainNpcChunkCoords()) && !trackedEntitiesAlive(world, MAIN_NPC_IDS)) {
+                    respawnMainLobby(world);
+                }
+            }, 2L);
+        }
+
+        if (isChunkInGrid(cx, cz, tourneyNpcChunkCoords())
+                && !trackedEntitiesAlive(world, TOURNEY_NPC_IDS) && !pendingTourneySpawnCheck) {
+            pendingTourneySpawnCheck = true;
+            Bukkit.getScheduler().runTaskLater(plugin, () -> {
+                pendingTourneySpawnCheck = false;
+                if (isEnabled() && areChunksLoaded(world, tourneyNpcChunkCoords()) && !trackedEntitiesAlive(world, TOURNEY_NPC_IDS)) {
+                    respawnTourneyLobby(world);
                 }
             }, 2L);
         }
@@ -485,6 +689,16 @@ public final class LobbyNpcManager implements Listener {
 
     @EventHandler(priority = EventPriority.HIGH)
     public void onNpcInteract(PlayerInteractAtEntityEvent event) {
+        if (event.getHand() != EquipmentSlot.HAND) return;
+        String id = event.getRightClicked().getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);
+        if (id == null) return;
+        event.setCancelled(true);
+        handleNpcClick(event.getPlayer(), id);
+    }
+
+    @EventHandler(priority = EventPriority.HIGH)
+    public void onNpcInteractEntity(PlayerInteractEntityEvent event) {
+        if (event instanceof PlayerInteractAtEntityEvent) return;
         if (event.getHand() != EquipmentSlot.HAND) return;
         String id = event.getRightClicked().getPersistentDataContainer().get(npcKey, PersistentDataType.STRING);
         if (id == null) return;
@@ -541,7 +755,28 @@ public final class LobbyNpcManager implements Listener {
                 if (player.isSneaking()) gui.openKitEditorSelectorGui(player);
                 else gui.openLeaderboardGui(player, "elo");
             }
+            case "party_manager" -> gui.openPartyGui(player);
+            case "kit_editor" -> gui.openKitEditorSelectorGui(player);
+            case "tourney_squad" -> gui.openSquadManagerGui(player);
+            case "tourney_bracket" -> gui.openBracketViewerGui(player);
+            case "tourney_kit" -> {
+                if (events.isKitVoteOpen()) gui.openKitVoteGui(player);
+                else gui.openKitEditorSelectorGui(player);
+            }
+            case "tourney_leave" -> {
+                if (events.isParticipant(player.getUniqueId()) || events.isInEventSession(player.getUniqueId())) {
+                    events.leaveEvent(player);
+                } else {
+                    Location lobby = events.lobbyLocation();
+                    if (lobby != null) {
+                        player.setFallDistance(0f);
+                        player.teleport(lobby);
+                        player.sendMessage(FormatUtil.mm("<gold><bold>CLASHER EVENTS</bold></gold> <dark_gray>»</dark_gray> <green>Returned to the Main Spawn Lobby.</green>"));
+                    }
+                }
+            }
             default -> {}
         }
     }
 }
+

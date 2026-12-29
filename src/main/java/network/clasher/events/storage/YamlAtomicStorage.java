@@ -38,6 +38,12 @@ public final class YamlAtomicStorage {
         } catch (IOException ex) {
             logger.log(Level.SEVERE, failureMessage, ex);
             return false;
+        } finally {
+            try {
+                Files.deleteIfExists(temp.toPath());
+            } catch (IOException ignored) {
+                // Best-effort cleanup of temp file on failure.
+            }
         }
     }
 }
