@@ -800,7 +800,22 @@ public final class WarmupFfaManager implements Listener {
     public void onFfaBucket(PlayerBucketEmptyEvent event) {
         PitType pit = fighterPit.get(event.getPlayer().getUniqueId());
         if (pit == null) return;
-        if (!pit.destructible()) {
+        if (!pit.destructible() || crystalResetting) {
+            event.setCancelled(true);
+            return;
+        }
+        Arena arena = arenas.get(arenaId(pit));
+        Block b = event.getBlock();
+        if (arena == null || !arena.isInsideBuildBounds(b.getX(), b.getY(), b.getZ())) {
+            event.setCancelled(true);
+        }
+    }
+
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onFfaBucketFill(PlayerBucketFillEvent event) {
+        PitType pit = fighterPit.get(event.getPlayer().getUniqueId());
+        if (pit == null) return;
+        if (!pit.destructible() || crystalResetting) {
             event.setCancelled(true);
             return;
         }

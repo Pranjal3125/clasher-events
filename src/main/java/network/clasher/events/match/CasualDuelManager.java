@@ -848,6 +848,25 @@ public final class CasualDuelManager implements Listener {
                 endDuelInternal(duel, 0, "<yellow>Duel cancelled.</yellow>", true);
                 return;
             }
+            boolean allOnlineAndAlive = true;
+            for (Player p : sideAPlayers) {
+                if (p == null || !p.isOnline() || p.isDead() || activeByPlayer.get(p.getUniqueId()) != duel) {
+                    allOnlineAndAlive = false;
+                    break;
+                }
+            }
+            if (allOnlineAndAlive) {
+                for (Player p : sideBPlayers) {
+                    if (p == null || !p.isOnline() || p.isDead() || activeByPlayer.get(p.getUniqueId()) != duel) {
+                        allOnlineAndAlive = false;
+                        break;
+                    }
+                }
+            }
+            if (!allOnlineAndAlive) {
+                endDuelInternal(duel, 0, "<yellow>Duel cancelled because a player disconnected or died before start.</yellow>", true);
+                return;
+            }
             duel.tracker.startTracking(arenas.sharedWorldName(), arena);
             arenas.setArenaBuildAllowed(arenaId, duel.isDestructible());
 
@@ -1380,6 +1399,17 @@ public final class CasualDuelManager implements Listener {
         }
     }
 
+    @EventHandler(priority = EventPriority.HIGH, ignoreCancelled = true)
+    public void onDuelBucketFill(PlayerBucketFillEvent event) {
+        ActiveDuel duel = activeByPlayer.get(event.getPlayer().getUniqueId());
+        if (duel == null) return;
+        Arena arena = arenas.get(duel.arenaId);
+        Block b = event.getBlock();
+        if (!duel.isDestructible() || arena == null || !arena.isInsideBuildBounds(b.getX(), b.getY(), b.getZ())) {
+            event.setCancelled(true);
+        }
+    }
+
     @EventHandler(priority = EventPriority.MONITOR, ignoreCancelled = true)
     public void onTrackPlace(BlockPlaceEvent e) {
         ActiveDuel duel = activeByPlayer.get(e.getPlayer().getUniqueId());
@@ -1497,9 +1527,11 @@ public final class CasualDuelManager implements Listener {
         event.setKeepInventory(true);
         event.setKeepLevel(true);
 
-        borders.clear(victim);
         duel.aliveA.remove(id);
         duel.aliveB.remove(id);
+        if (duel.aliveA.isEmpty() || duel.aliveB.isEmpty()) {
+            borders.clear(victim);
+        }
 
         Bukkit.getScheduler().runTaskLater(plugin, () -> {
             if (victim.isOnline() && victim.isDead()) victim.spigot().respawn();
@@ -1546,6 +1578,9 @@ public final class CasualDuelManager implements Listener {
                 if (p.isOnline() && activeByPlayer.containsKey(id)) {
                     p.getInventory().clear();
                     p.setGameMode(GameMode.SPECTATOR);
+                    if (active.border != null && !active.finishing) {
+                        borders.show(p, active.border);
+                    }
                 }
             });
             return;
@@ -1574,7 +1609,9 @@ public final class CasualDuelManager implements Listener {
     public void onDuelQuit(PlayerQuitEvent event) {
         UUID id = event.getPlayer().getUniqueId();
         if (essentials != null) essentials.clearTracking(id);
+        long nowMs = System.currentTimeMillis();
         pendingByTarget.remove(id);
+        pendingByTarget.values().removeIf(req -> req.challenger().equals(id) || nowMs > req.expiresAtMs());
         leaveQueueSilent(id);
         parties.handleDisconnect(id);
         ActiveDuel duel = activeByPlayer.get(id);

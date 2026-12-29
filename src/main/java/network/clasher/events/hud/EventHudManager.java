@@ -20,12 +20,14 @@ import org.bukkit.scoreboard.Team;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Function;
 
 /**
  * Clasher Events v3.1.0 Flicker-Free Esports HUD Engine:
@@ -175,6 +177,8 @@ public final class EventHudManager {
             } else {
                 syncTeamNametags(board, allTeams);
             }
+        } else {
+            pruneAllNametagTeams(board);
         }
 
         List<String> lines = new ArrayList<>(MAX_LINES);
@@ -359,14 +363,9 @@ public final class EventHudManager {
         DataStore.PlayerStats safeStats = stats != null
                 ? stats
                 : new DataStore.PlayerStats(0, 0, 0, 1000, 0, 0);
-        String hubName = inTournamentLobby ? "Colosseum Stadium" : "Celestial Zenith";
-        String safeStatus = (statusMini == null || statusMini.isBlank()) ? "<gray>Idle</gray>" : statusMini;
-        String parkourPb = parkourBestMs <= 0L ? "--" : DataStore.formatParkourTime(parkourBestMs);
 
         if (isTablistEnabled()) {
-            String tabSub = "<aqua>" + hubName + "</aqua> <dark_gray>•</dark_gray> " + safeStatus
-                    + " <dark_gray>•</dark_gray> <yellow>" + queuedCount + " Duels</yellow>"
-                    + " <dark_gray>•</dark_gray> <red>" + ffaCount + " FFA</red>";
+            String tabSub = buildLobbyTabSubLine(statusMini, queuedCount, ffaCount);
             String tabTitle = inTournamentLobby
                     ? "<gradient:#FFD700:#FFA500><bold>🏆 TOURNAMENT HALL 🏆</bold></gradient>"
                     : "<gradient:#FFD700:#FF8C00><bold>✦ CLASHER EVENTS ✦</bold></gradient>";
@@ -382,19 +381,49 @@ public final class EventHudManager {
         Objective obj = board.getObjective("ce_hud");
         if (obj == null) return;
 
+        List<String> lines = buildLobbySidebarLines(
+                statusMini, onlineCount, ping, queuedCount, ffaCount, parkourBestMs, safeStats, serverIp
+        );
+
+        applySidebarDiff(player.getUniqueId(), board, obj, lines);
+    }
+
+    static String buildLobbyTabSubLine(String statusMini, int queuedCount, int ffaCount) {
+        String safeStatus = (statusMini == null || statusMini.isBlank()) ? "<gray>Idle</gray>" : statusMini;
+        return safeStatus
+                + " <dark_gray>•</dark_gray> <yellow>" + queuedCount + " Duels</yellow>"
+                + " <dark_gray>•</dark_gray> <red>" + ffaCount + " FFA</red>";
+    }
+
+    static List<String> buildLobbySidebarLines(
+            String statusMini,
+            int onlineCount,
+            int pingMs,
+            int queuedCount,
+            int ffaCount,
+            long parkourBestMs,
+            DataStore.PlayerStats stats,
+            String serverIp
+    ) {
+        DataStore.PlayerStats safeStats = stats != null
+                ? stats
+                : new DataStore.PlayerStats(0, 0, 0, 1000, 0, 0);
+        String safeStatus = (statusMini == null || statusMini.isBlank()) ? "<gray>Idle</gray>" : statusMini;
+        String parkourPb = parkourBestMs <= 0L ? "--" : DataStore.formatParkourTime(parkourBestMs);
+        String safeIp = (serverIp == null || serverIp.isBlank()) ? "play.clashernetwork.fun" : serverIp;
+        int safePing = Math.max(0, pingMs);
+
         List<String> lines = new ArrayList<>(MAX_LINES);
         lines.add(DIVIDER);
-        lines.add("<gold>▏</gold> <gray>Hub:</gray> <aqua><bold>" + hubName + "</bold></aqua>");
         lines.add("<gold>▏</gold> <gray>Status:</gray> " + safeStatus);
-        lines.add("<gold>▏</gold> <gray>Online:</gray> <green>" + onlineCount + "</green> <dark_gray>│</dark_gray> <gray>Ping:</gray> " + pingMini(ping));
+        lines.add("<gold>▏</gold> <gray>Online:</gray> <green>" + onlineCount + "</green> <dark_gray>│</dark_gray> <gray>Ping:</gray> " + pingMini(safePing));
         lines.add("<gold>▏</gold> <gray>Duels:</gray> <yellow>" + queuedCount + "</yellow> <dark_gray>│</dark_gray> <gray>FFA:</gray> <red>" + ffaCount + "</red>");
         lines.add("");
         lines.add("<aqua>▏</aqua> " + safeStats.rankBadgeMini() + " <gold>" + safeStats.elo() + "</gold> <dark_gray>│</dark_gray> <gray>PB:</gray> <green>" + FormatUtil.escape(parkourPb) + "</green>");
         lines.add("<aqua>▏</aqua> <gray>Wins:</gray> <yellow>" + safeStats.wins() + "</yellow> <dark_gray>│</dark_gray> <gray>Streak:</gray> <green>" + safeStats.winStreak() + "</green>");
         lines.add("");
-        lines.add("<gradient:#00E5FF:#38BDF8>" + FormatUtil.escape(trim(serverIp, 24)) + "</gradient>");
-
-        applySidebarDiff(player.getUniqueId(), board, obj, lines);
+        lines.add("<gradient:#00E5FF:#38BDF8>" + FormatUtil.escape(trim(safeIp, 24)) + "</gradient>");
+        return lines;
     }
 
     private void sendBrandedTab(Player player, String titleMini, String subLineMini, DataStore.PlayerStats stats, int pingMs, String serverIp) {
@@ -479,6 +508,15 @@ public final class EventHudManager {
     }
 
     private void syncTeamNametags(Scoreboard board, Map<UUID, Integer> allTeams) {
+        syncTeamNametags(board, allTeams, EventHudManager::onlinePlayerName);
+    }
+
+    static void syncTeamNametags(
+            Scoreboard board,
+            Map<UUID, Integer> allTeams,
+            Function<UUID, String> nameLookup
+    ) {
+        if (board == null) return;
         Team red = board.getTeam("ce_red");
         if (red == null) {
             red = board.registerNewTeam("ce_red");
@@ -493,17 +531,30 @@ public final class EventHudManager {
             blue.prefix(FormatUtil.mm("<blue><bold>[BLUE] </bold></blue>"));
             blue.setAllowFriendlyFire(false);
         }
-        for (Map.Entry<UUID, Integer> e : allTeams.entrySet()) {
-            Player member = Bukkit.getPlayer(e.getKey());
-            if (member == null) continue;
-            String name = member.getName();
-            if (e.getValue() == 1) {
-                blue.removeEntry(name);
-                if (!red.hasEntry(name)) red.addEntry(name);
-            } else if (e.getValue() == 2) {
-                red.removeEntry(name);
-                if (!blue.hasEntry(name)) blue.addEntry(name);
+
+        Set<String> expectedRed = new HashSet<>();
+        Set<String> expectedBlue = new HashSet<>();
+        if (allTeams != null && nameLookup != null) {
+            for (Map.Entry<UUID, Integer> e : allTeams.entrySet()) {
+                Integer teamId = e.getValue();
+                if (teamId == null) continue;
+                String name = nameLookup.apply(e.getKey());
+                if (name == null || name.isBlank()) continue;
+                if (teamId == 1) {
+                    expectedRed.add(name);
+                } else if (teamId == 2) {
+                    expectedBlue.add(name);
+                }
             }
+        }
+
+        pruneStaleTeamEntries(red, expectedRed);
+        pruneStaleTeamEntries(blue, expectedBlue);
+        for (String name : expectedRed) {
+            if (!red.hasEntry(name)) red.addEntry(name);
+        }
+        for (String name : expectedBlue) {
+            if (!blue.hasEntry(name)) blue.addEntry(name);
         }
     }
 
@@ -512,7 +563,17 @@ public final class EventHudManager {
      * and marks rival squads with crisp RED [S#] badges so teammates are instantly recognizable!
      */
     private void syncMultiSquadNametags(Scoreboard board, UUID viewerId, Map<UUID, Integer> allTeams) {
-        Integer mySquadId = allTeams.get(viewerId);
+        syncMultiSquadNametags(board, viewerId, allTeams, EventHudManager::onlinePlayerName);
+    }
+
+    static void syncMultiSquadNametags(
+            Scoreboard board,
+            UUID viewerId,
+            Map<UUID, Integer> allTeams,
+            Function<UUID, String> nameLookup
+    ) {
+        if (board == null) return;
+        Integer mySquadId = (allTeams == null || viewerId == null) ? null : allTeams.get(viewerId);
         Team ally = board.getTeam("ce_ally");
         if (ally == null) {
             ally = board.registerNewTeam("ce_ally");
@@ -520,26 +581,89 @@ public final class EventHudManager {
             ally.prefix(FormatUtil.mm("<green><bold>[ALLY] </bold></green>"));
             ally.setAllowFriendlyFire(false);
         }
-        for (Map.Entry<UUID, Integer> e : allTeams.entrySet()) {
-            Player member = Bukkit.getPlayer(e.getKey());
-            if (member == null) continue;
-            String name = member.getName();
-            Integer tid = e.getValue();
-            if (tid == null) continue;
-            if (mySquadId != null && mySquadId.equals(tid)) {
-                if (!ally.hasEntry(name)) ally.addEntry(name);
-            } else {
-                String rivalKey = "ce_s" + Math.abs(tid % 99);
-                Team rival = board.getTeam(rivalKey);
-                if (rival == null) {
-                    rival = board.registerNewTeam(rivalKey);
-                    rival.color(NamedTextColor.RED);
-                    rival.prefix(FormatUtil.mm("<red>[S" + tid + "] </red>"));
+
+        Set<String> expectedAllies = new HashSet<>();
+        Map<String, Set<String>> expectedRivals = new HashMap<>();
+        Map<String, Integer> rivalDisplayIds = new HashMap<>();
+        if (allTeams != null && nameLookup != null) {
+            for (Map.Entry<UUID, Integer> e : allTeams.entrySet()) {
+                Integer tid = e.getValue();
+                if (tid == null) continue;
+                String name = nameLookup.apply(e.getKey());
+                if (name == null || name.isBlank()) continue;
+                if (mySquadId != null && mySquadId.equals(tid)) {
+                    expectedAllies.add(name);
+                } else {
+                    String rivalKey = "ce_s" + Math.abs(tid % 99);
+                    expectedRivals.computeIfAbsent(rivalKey, k -> new HashSet<>()).add(name);
+                    rivalDisplayIds.putIfAbsent(rivalKey, tid);
                 }
-                ally.removeEntry(name);
+            }
+        }
+
+        pruneStaleTeamEntries(ally, expectedAllies);
+        for (String name : expectedAllies) {
+            if (!ally.hasEntry(name)) ally.addEntry(name);
+        }
+
+        Set<Team> existingTeams = board.getTeams();
+        if (existingTeams != null) {
+            for (Team team : existingTeams) {
+                if (team == null) continue;
+                String tName = team.getName();
+                if (tName != null && tName.startsWith("ce_s")) {
+                    pruneStaleTeamEntries(team, expectedRivals.getOrDefault(tName, Set.of()));
+                }
+            }
+        }
+
+        for (Map.Entry<String, Set<String>> rivalEntry : expectedRivals.entrySet()) {
+            String rivalKey = rivalEntry.getKey();
+            Set<String> expected = rivalEntry.getValue();
+            Team rival = board.getTeam(rivalKey);
+            if (rival == null) {
+                rival = board.registerNewTeam(rivalKey);
+                rival.color(NamedTextColor.RED);
+                rival.prefix(FormatUtil.mm("<red>[S" + rivalDisplayIds.get(rivalKey) + "] </red>"));
+            }
+            pruneStaleTeamEntries(rival, expected);
+            for (String name : expected) {
                 if (!rival.hasEntry(name)) rival.addEntry(name);
             }
         }
+    }
+
+    static void pruneAllNametagTeams(Scoreboard board) {
+        if (board == null) return;
+        pruneStaleTeamEntries(board.getTeam("ce_red"), Set.of());
+        pruneStaleTeamEntries(board.getTeam("ce_blue"), Set.of());
+        pruneStaleTeamEntries(board.getTeam("ce_ally"), Set.of());
+        Set<Team> existingTeams = board.getTeams();
+        if (existingTeams != null) {
+            for (Team team : existingTeams) {
+                if (team == null) continue;
+                String name = team.getName();
+                if (name != null && name.startsWith("ce_s")) {
+                    pruneStaleTeamEntries(team, Set.of());
+                }
+            }
+        }
+    }
+
+    private static void pruneStaleTeamEntries(Team team, Set<String> expectedEntries) {
+        if (team == null) return;
+        Set<String> entries = team.getEntries();
+        if (entries == null || entries.isEmpty()) return;
+        for (String existing : new ArrayList<>(entries)) {
+            if (!expectedEntries.contains(existing)) {
+                team.removeEntry(existing);
+            }
+        }
+    }
+
+    private static String onlinePlayerName(UUID uuid) {
+        Player member = uuid == null ? null : Bukkit.getPlayer(uuid);
+        return member == null ? null : member.getName();
     }
 
     public void sendHitHealth(Player attacker, Player victim, double remainingHp, double maxHp) {

@@ -1,6 +1,6 @@
 <div align="center">
 
-# Clasher Events `v3.1.0`
+# Clasher Events `v3.1.1`
 
 ### Zero-Dependency Pro Competitive PvP Tournament & Events Engine for Paper 26.2+
 
@@ -11,11 +11,22 @@ A modular, tier-1 Minecraft PvP events engine built for **Clasher Network** — 
 ![Paper](https://img.shields.io/badge/Paper-26.2%2B-38bdf8)
 ![Dependencies](https://img.shields.io/badge/Required%20Deps-Zero-10b981)
 ![Tests](https://img.shields.io/badge/JUnit%205-tests-brightgreen)
-![Release](https://img.shields.io/badge/Version-3.1.0-a855f7)
+![Release](https://img.shields.io/badge/Version-3.1.1-a855f7)
 
 [Source](https://github.com/Pranjal3125/clasher-events) · [Actions](https://github.com/Pranjal3125/clasher-events/actions/workflows/build.yml) · [Releases](https://github.com/Pranjal3125/clasher-events/releases) · [Issues](https://github.com/Pranjal3125/clasher-events/issues)
 
 </div>
+
+## What's New in v3.1.1 — Native Spectator Mode, Post-Match Borders, Simplified Player Hub & 16-Bug Audit
+
+- **Native `GameMode.SPECTATOR` + Post-Match WorldBorder Visibility**:
+  - Eliminated players, `/event spectate` joiners, tournament intermission spectators, parallel match spectators, and Party Duel dead teammates now stay in native **`GameMode.SPECTATOR`** with clickable chat controls and zero fighter pushback.
+  - `CombatBorders.stop(...)` freezes active shrinks into static walls, keeping borders visible to spectators throughout matches and post-match Winner Podium celebrations (`96×96` podium border or frozen arena border), while 1st/2nd/3rd honorees celebrate on the podium in `ADVENTURE` mode.
+- **Simplified Player Hub (`/event`) & Cleaner Lobby Hotbar**:
+  - Consolidated 4 redundant player sub-menus (`Duel Queue`, `FFA Selector`, `Kit Editor Selector`, `Match History`) into one clean **54-slot Player Hub** (1-click Event Join/Spectate, Sword FFA, Crystal FFA, Party, Bracket/Squad, Leave, plus 8 dual-click Kit cards: Left-Click for 1v1 Queue / Right-Click for Kit Editor) and merged Match History into the 5-tab Leaderboard GUI.
+  - Streamlined the idle lobby hotbar to 4 clean slots (+ Admin wand for staff).
+- **Cleaner Scoreboard & Tablist**: Removed the hardcoded hub name (`Hub: Celestial Zenith` / `Colosseum Stadium`) from both the lobby sidebar scoreboard and tablist header.
+- **Full Codebase Bug Audit (16 Fixes)**: Hardened match-lifecycle generation guards, snapshot & HUD cleanup, offline parallel team elimination, double block-tracking, `paused` grace timer, `SpectralArrow` One-Hit Bow, `PlayerBucketFillEvent` guards, `crystalResetting` race, dead/offline async duel start guard, expired duel invite pruning, stale nametag/editor session cleanup, `ArenaManager` paste queue & disabled-plugin guards, `SpongeSchematicPaster` VarInt bounds, `KitManager` slot validation, and `YamlAtomicStorage` `.tmp` cleanup.
 
 ## What's New in v3.1.0 — Celestial Zenith Citadel, Colosseum Stadium Overhaul & Production Reliability
 
@@ -230,7 +241,7 @@ Fighters see a border centered on their own arena in official events, parallel t
 
 ## Quick Start
 
-1. Download **`clasher-events-3.1.0.jar`** from [Releases](https://github.com/Pranjal3125/clasher-events/releases).
+1. Download **`clasher-events-3.1.1.jar`** from [Releases](https://github.com/Pranjal3125/clasher-events/releases).
 2. Drop it into your Paper `26.2+` server's `plugins/` folder *(WorldEdit, WorldGuard, Hologram plugins, and PlaceholderAPI are all optional!)*.
 3. Start the server and run:
    - **`/ce setup refresh`** — pastes the Flagship Imperial Lobby, Grand Tournament Hall, Winner Podium, 3D Holograms, all 8 Grand Arenas, and all 8 Dedicated 1v1 Duel Arenas!
@@ -260,4 +271,4 @@ Fighters see a border centered on their own arena in official events, parallel t
 mvn clean package
 ```
 
-Runs the JUnit 5 suite (parsing `.schem` files — Grand Arenas, Dedicated 1v1 Duel Arenas with zero void holes, Celestial Zenith Citadel Main Lobby, Colosseum of Champions Tournament Stadium & Winner Podium — validating Paper 26.2 block materials, spawns, skyboxes, parkour jump gaps, `TournamentSquadManager`, `PartyManager`, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-3.1.0.jar`.
+Runs the JUnit 5 suite (parsing `.schem` files — Grand Arenas, Dedicated 1v1 Duel Arenas with zero void holes, Celestial Zenith Citadel Main Lobby, Colosseum of Champions Tournament Stadium & Winner Podium — validating Paper 26.2 block materials, spawns, skyboxes, parkour jump gaps, `TournamentSquadManager`, `PartyManager`, kits, Elo tiers, anti-escape bounds, and async persistence) and produces `target/clasher-events-3.1.1.jar`.

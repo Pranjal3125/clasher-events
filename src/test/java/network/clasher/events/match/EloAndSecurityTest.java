@@ -120,12 +120,12 @@ final class EloAndSecurityTest {
         File pomFile = new File("pom.xml");
         assertTrue(pomFile.isFile());
         String pomText = Files.readString(pomFile.toPath());
-        assertTrue(pomText.contains("<version>3.1.0</version>"), "pom.xml must specify version 3.1.0");
+        assertTrue(pomText.contains("<version>3.1.1</version>"), "pom.xml must specify version 3.1.1");
 
         File configFile = new File("src/main/resources/config.yml");
         assertTrue(configFile.isFile());
         String configText = Files.readString(configFile.toPath());
-        assertTrue(configText.contains("v3.1.0"), "config.yml header must align with v3.1.0");
+        assertTrue(configText.contains("v3.1.1"), "config.yml header must align with v3.1.1");
 
         YamlConfiguration cfg = YamlConfiguration.loadConfiguration(configFile);
         assertEquals(74, cfg.getInt("lobby-protection.radius"),

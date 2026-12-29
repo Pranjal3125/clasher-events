@@ -27,12 +27,8 @@ public final class EventMenuHolder implements InventoryHolder {
         // Player GUIs
         PLAYER_HUB,
         PARTY_MANAGER,
-        MATCH_HISTORY,
-        DUEL_QUEUE,
-        FFA_SELECTOR,
         KIT_PREVIEW,
         KIT_EDITOR,
-        KIT_EDITOR_SELECTOR,
         POST_DUEL_INV,
         SQUAD_MANAGER,
         BRACKET_VIEWER,

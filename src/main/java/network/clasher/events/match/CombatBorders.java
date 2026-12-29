@@ -172,10 +172,18 @@ public final class CombatBorders implements Listener {
 
     void stop(Boundary border) {
         if (border == null) return;
+        boolean wasShrinking = border.shrinking;
+        if (wasShrinking && !border.paused) {
+            advanceBorderSize(border);
+        }
         border.shrinking = false;
         border.paused = false;
         border.pausedRemainingTicks = 0L;
         activeShrinks.remove(border);
+        if (wasShrinking) {
+            syncWallHandle(border, 0L);
+            pushToAllViewers(border);
+        }
     }
 
     void shrink(Boundary border, double targetSize, long seconds) {

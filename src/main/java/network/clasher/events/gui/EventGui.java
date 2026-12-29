@@ -25,6 +25,7 @@ import org.bukkit.event.Listener;
 import org.bukkit.event.inventory.InventoryClickEvent;
 import org.bukkit.event.inventory.InventoryCloseEvent;
 import org.bukkit.event.inventory.InventoryDragEvent;
+import org.bukkit.event.player.PlayerQuitEvent;
 import org.bukkit.inventory.Inventory;
 import org.bukkit.inventory.ItemFlag;
 import org.bukkit.inventory.ItemStack;
@@ -43,10 +44,10 @@ import java.util.UUID;
 
 /**
  * Clasher Events v3.1.0 Secure InventoryHolder GUI Suite:
- * - Delegates modular Admin Hub + 8 dedicated Admin Sub-GUIs to {@link AdminGuiPanel}
- * - Provides refined Player Event Hub, Party Manager, Match History, 1v1 Duel Queue, Warmup FFA Selector,
- *   Kit Layout Editor, Kit Preview, Live Bracket & Upcoming Fights Queue / FFA Squads Standings,
- *   Squad Manager, Mode/Kit/Prediction Votes, Multi-Tab Leaderboards, Spectator Picker & Post-Duel Analytics!
+ * - Delegates modular Admin Hub + dedicated Admin Sub-GUIs to {@link AdminGuiPanel}
+ * - Provides unified 54-slot Player Event Hub (Events, 1v1 Queue, Kit Editor, FFA Pits, Party & Leaderboards),
+ *   Party Manager, Kit Layout Editor, Kit Preview, Live Bracket & Upcoming Fights Queue / FFA Squads Standings,
+ *   Squad Manager, Mode/Kit/Prediction Votes, Multi-Tab Leaderboards & Match History, Spectator Picker & Post-Duel Analytics!
  */
 public final class EventGui implements Listener {
     private static final String PREFIX = "<gold><bold>CLASHER EVENTS</bold></gold> <dark_gray>»</dark_gray> ";
@@ -106,15 +107,38 @@ public final class EventGui implements Listener {
     public void openCountdownGui(Player admin) { adminPanel.openCountdownGui(admin); }
 
     // -------------------------------------------------------------------------
-    // 1. Unified Player Event Hub GUI (45 slots — /event or /event menu)
+    // 1. Unified Player Event Hub GUI (54 slots — /event, /event menu, /event queue, /event ffa)
     // -------------------------------------------------------------------------
+
+    static Map<Integer, String> playerHubCoreSlots() {
+        Map<Integer, String> slots = new LinkedHashMap<>();
+        slots.put(4, "noop");
+        slots.put(10, "player-event-card");
+        slots.put(12, "join-ffa-sword");
+        slots.put(13, "join-ffa-crystal");
+        slots.put(14, "open-party");
+        slots.put(16, "open-leaderboard");
+        for (int s : new int[]{19, 20, 21, 22, 23, 24, 25, 31}) {
+            slots.put(s, "hub-kit-card");
+        }
+        slots.put(38, "player-tourney-card");
+        slots.put(40, "queue-leave");
+        slots.put(42, "player-help");
+        slots.put(49, "close");
+        slots.put(51, "open-admin");
+        return Map.copyOf(slots);
+    }
+
+    static List<String> leaderboardTabIds() {
+        return List.of("elo", "wins", "kills", "points", "history");
+    }
 
     public void openPlayerHub(Player player) {
         EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.PLAYER_HUB);
-        Inventory inv = Bukkit.createInventory(holder, 45,
+        Inventory inv = Bukkit.createInventory(holder, 54,
                 FormatUtil.mm("<dark_gray><bold>Clasher Events</bold></dark_gray> <gray>│</gray> <gold><bold>Player Hub</bold></gold>"));
         holder.setInventory(inv);
-        fillDarkBorder(inv, 45);
+        fillDarkBorder(inv, 54);
 
         // Slot 4: Player Profile Skull
         DataStore.PlayerStats s = events.data().stats(player.getUniqueId());
@@ -136,7 +160,7 @@ public final class EventGui implements Listener {
         }
         inv.setItem(4, profile);
 
-        // Slot 10: Dynamic Active Event Card
+        // Row 1 (Slot 10): Dynamic Active Event Card
         ItemStack eventCard;
         if (events.isEventOpen()) {
             String modeLabel = events.eventMode() == EventMode.TOURNAMENT
@@ -153,8 +177,8 @@ public final class EventGui implements Listener {
                             "",
                             joined ? "<red>▶ Click to leave registration</red>" : "<green>▶ Click to join now!</green>"
                     ),
-                    joined ? "player-leave-event" : "player-join-event",
-                    ""
+                    "player-event-card",
+                    joined ? "leave" : "join"
             );
             setGlint(eventCard);
         } else if (events.isWatchable()) {
@@ -167,8 +191,8 @@ public final class EventGui implements Listener {
                             "",
                             "<aqua>▶ Click to watch live!</aqua>"
                     ),
-                    "player-spectate-event",
-                    ""
+                    "player-event-card",
+                    "spectate"
             );
             setGlint(eventCard);
         } else if (events.isModeVoteOpen()) {
@@ -181,8 +205,8 @@ public final class EventGui implements Listener {
                             "",
                             "<green>▶ Click to cast your vote!</green>"
                     ),
-                    "open-smart-vote",
-                    ""
+                    "player-event-card",
+                    "vote"
             );
             setGlint(eventCard);
         } else {
@@ -191,7 +215,7 @@ public final class EventGui implements Listener {
                     "<gray><bold>⚔ Server Events</bold></gray>",
                     List.of(
                             "<gray>No official event is open right now.</gray>",
-                            "<gray>Jump into <aqua>1v1 Duels</aqua> or <red>Warmup FFA</red> while waiting!</gray>"
+                            "<gray>Jump into <aqua>1v1 Duels</aqua> or <red>Warmup FFA</red> below!</gray>"
                     ),
                     "noop",
                     ""
@@ -199,96 +223,111 @@ public final class EventGui implements Listener {
         }
         inv.setItem(10, eventCard);
 
-        // Slot 12: 1v1 Duel Queue
-        CasualDuelManager duels = events.casualDuels();
-        int qTotal = duels != null ? duels.totalQueuedCount() : 0;
-        int qFight = duels != null ? duels.activeDuelPlayerCount() : 0;
-        inv.setItem(12, button(
-                Material.DIAMOND_SWORD,
-                "<aqua><bold>🎯 1v1 Duel Queue</bold></aqua>",
-                List.of(
-                        "<gray>Auto-matchmaking across 8 duel kits!</gray>",
-                        "<gray>Queued:</gray> <yellow>" + qTotal + "</yellow> <dark_gray>│</dark_gray> <gray>Fighting:</gray> <green>" + qFight + "</green>",
-                        "",
-                        "<green>▶ Click to pick a 1v1 Kit</green>"
-                ),
-                "open-duel-queue",
-                ""
-        ));
-
-        // Slot 14: Warmup FFA Pits
+        // Row 1 (Slots 12, 13): 1-Click Warmup FFA Pits (Sword & Deep Crystal Terrain)
         WarmupFfaManager ffa = events.warmupFfa();
-        int ffaTotal = ffa != null ? ffa.playerCount() : 0;
-        inv.setItem(14, button(
-                Material.RESPAWN_ANCHOR,
-                "<red><bold>🔥 Warmup FFA Pits</bold></red>",
-                List.of(
-                        "<gray>Always-open Sword FFA & Deep Crystal Terrain!</gray>",
-                        "<gray>Kill Reward:</gray> <aqua>Full Heal + Instant Refill</aqua>",
-                        "<gray>Fighting Now:</gray> <green>" + ffaTotal + "</green>",
-                        "",
-                        "<green>▶ Click to choose FFA Pit</green>"
-                ),
-                "open-ffa-picker",
-                ""
-        ));
+        WarmupFfaManager.PitType activePit = ffa != null ? ffa.pitOf(player.getUniqueId()) : null;
+        int swordCount = ffa != null ? ffa.playerCount(WarmupFfaManager.PitType.SWORD) : 0;
+        int crystalCount = ffa != null ? ffa.playerCount(WarmupFfaManager.PitType.CRYSTAL) : 0;
+        String crystalResetIn = ffa != null ? FormatUtil.formatDuration(ffa.crystalResetRemainingSec()) : "05:00";
 
-        // Slot 16: Party Manager
+        boolean inSwordFfa = activePit == WarmupFfaManager.PitType.SWORD;
+        ItemStack swordFfaBtn = button(
+                Material.DIAMOND_SWORD,
+                inSwordFfa ? "<green><bold>✔ Sword FFA Pit (Active)</bold></green>" : "<yellow><bold>⚔ Sword FFA Pit</bold></yellow>",
+                List.of(
+                        "<gray>Pure melee Sword warmup in the Colosseum!</gray>",
+                        "<gray>Fighting Now:</gray> <green>" + swordCount + "</green>",
+                        "<gray>Kill Reward:</gray> <aqua>Full Heal + Instant Refill</aqua>",
+                        "",
+                        inSwordFfa ? "<red>▶ Click to leave Sword FFA</red>" : "<green>▶ 1-Click Join Sword FFA!</green>"
+                ),
+                inSwordFfa ? "leave-ffa" : "join-ffa-sword",
+                ""
+        );
+        if (inSwordFfa) setGlint(swordFfaBtn);
+        inv.setItem(12, swordFfaBtn);
+
+        boolean inCrystalFfa = activePit == WarmupFfaManager.PitType.CRYSTAL;
+        ItemStack crystalFfaBtn = button(
+                Material.RESPAWN_ANCHOR,
+                inCrystalFfa ? "<green><bold>✔ Crystal Terrain FFA (Active)</bold></green>" : "<light_purple><bold>💎 Crystal Terrain FFA</bold></light_purple>",
+                List.of(
+                        "<gray>15-block deep diggable earth → Bedrock!</gray>",
+                        "<gray>Fighting Now:</gray> <green>" + crystalCount + "</green> <dark_gray>│</dark_gray> <gray>Reset:</gray> <aqua>" + crystalResetIn + "</aqua>",
+                        "<gray>Kill Reward:</gray> <aqua>Full Heal + Instant Refill</aqua>",
+                        "",
+                        inCrystalFfa ? "<red>▶ Click to leave Crystal FFA</red>" : "<green>▶ 1-Click Join Crystal FFA!</green>"
+                ),
+                inCrystalFfa ? "leave-ffa" : "join-ffa-crystal",
+                ""
+        );
+        if (inCrystalFfa) setGlint(crystalFfaBtn);
+        inv.setItem(13, crystalFfaBtn);
+
+        // Row 1 (Slot 14): Party Manager
+        CasualDuelManager duels = events.casualDuels();
         PartyManager.Party party = duels != null ? duels.parties().partyOf(player.getUniqueId()) : null;
-        inv.setItem(16, button(
+        inv.setItem(14, button(
                 Material.CAKE,
                 "<light_purple><bold>👥 Party Manager</bold></light_purple>",
                 List.of(
-                        "<gray>Create a party for 2v2/3v3/4v4 Party Duels</gray>",
-                        "<gray>or Red vs Blue Party Split fights!</gray>",
+                        "<gray>2v2/3v3/4v4 Party Duels & Party Split!</gray>",
                         "<gray>Status:</gray> " + (party != null ? "<green>In Party (" + party.size() + " players)</green>" : "<yellow>Not in a party</yellow>"),
                         "",
-                        "<green>▶ Click to open Party GUI</green>"
+                        "<green>▶ Click to open Party Manager</green>"
                 ),
-                "open-party-gui",
+                "open-party",
                 ""
         ));
 
-        // Row 3: Utility & Competitive Tools (Slots 28, 30, 32, 34)
-        inv.setItem(28, button(
-                Material.ANVIL,
-                "<green><bold>🛠 Kit Layout Editor</bold></green>",
-                List.of(
-                        "<gray>Customize your hotbar & offhand order</gray>",
-                        "<gray>for every competitive PvP kit!</gray>",
-                        "",
-                        "<green>▶ Click to edit kits</green>"
-                ),
-                "open-kiteditor-picker",
-                ""
-        ));
-
-        inv.setItem(30, button(
+        // Row 1 (Slot 16): Consolidated Leaderboards & Match History
+        inv.setItem(16, button(
                 Material.GOLDEN_HELMET,
-                "<gold><bold>🏆 Leaderboards</bold></gold>",
+                "<gold><bold>🏆 Leaderboards & History</bold></gold>",
                 List.of(
-                        "<gray>View Top Elo, Top Wins, Top Kills</gray>",
-                        "<gray>and Top Audience Prediction Points!</gray>",
+                        "<gray>Top Elo, Top Wins, Top Kills, Audience</gray>",
+                        "<gray>Prediction Points & Recent Match History!</gray>",
                         "",
-                        "<green>▶ Click to open Leaderboards</green>"
+                        "<green>▶ Click to browse Rankings & History</green>"
                 ),
-                "lb-tab",
-                "elo"
-        ));
-
-        inv.setItem(32, button(
-                Material.WRITABLE_BOOK,
-                "<yellow><bold>📜 Match History</bold></yellow>",
-                List.of(
-                        "<gray>Browse recent official event winners,</gray>",
-                        "<gray>match MVPs, kill counts & durations!</gray>",
-                        "",
-                        "<green>▶ Click to view History</green>"
-                ),
-                "open-match-history",
+                "open-leaderboard",
                 ""
         ));
 
+        // Rows 2–3 (Slots 19..25 & 31): All 8 Kits — Left-Click Queue / Right-Click Kit Editor
+        int[] kitSlots = {19, 20, 21, 22, 23, 24, 25, 31};
+        List<EventMode> kitModes = EventMode.kitModes();
+        String myQueue = duels != null ? duels.queuedKitOf(player.getUniqueId()) : null;
+        int freeDuelSlots = duels != null ? duels.freeDuelArenaCount() : 0;
+        for (int i = 0; i < kitModes.size() && i < kitSlots.length; i++) {
+            EventMode km = kitModes.get(i);
+            int qCount = duels != null ? duels.queueCount(km.id()) : 0;
+            boolean inThis = km.id().equalsIgnoreCase(myQueue);
+            boolean hasCustom = !events.data().kitLayout(player.getUniqueId(), km.id()).isEmpty();
+            StringBuilder title = new StringBuilder();
+            title.append(inThis ? "<green><bold>✔ " : "<yellow><bold>")
+                    .append(km.displayName())
+                    .append(inThis ? "</bold></green>" : "</bold></yellow>");
+            if (inThis) title.append(" <green><bold>[QUEUED]</bold></green>");
+            if (hasCustom) title.append(" <aqua>[Custom]</aqua>");
+            ItemStack kitCard = button(
+                    km.icon(),
+                    title.toString(),
+                    List.of(
+                            "<gray>1v1 Queue:</gray> <aqua><bold>" + qCount + "</bold></aqua> <dark_gray>│</dark_gray> " + (freeDuelSlots > 0 ? "<green>Instant Match</green>" : "<yellow>Queue Open</yellow>"),
+                            "<gray>Kit Layout:</gray> " + (hasCustom ? "<green>Customized ✔</green>" : "<gray>Default</gray>"),
+                            "",
+                            inThis ? "<red>▶ Left-Click: Leave 1v1 Queue</red>" : "<green>▶ Left-Click: Join 1v1 Queue</green>",
+                            "<aqua>▶ Right-Click: Edit Kit Layout</aqua>"
+                    ),
+                    "hub-kit-card",
+                    km.id()
+            );
+            if (inThis) setGlint(kitCard);
+            inv.setItem(kitSlots[i], kitCard);
+        }
+
+        // Row 4 (Slots 38, 40, 42): Tournament Bracket/Squads, Dynamic Leave, Commands Help
         boolean tourneyActive = events.eventMode() == EventMode.TOURNAMENT && (events.isEventOpen() || events.isEventRunning());
         ItemStack tourneyCard = button(
                 Material.FILLED_MAP,
@@ -304,21 +343,54 @@ public final class EventGui implements Listener {
                                 "<yellow>▶ Right-Click: Manage My Squad</yellow>"
                         )
                         : List.of("<gray>No tournament is currently active.</gray>"),
-                "player-tourney-card",
+                tourneyActive ? "player-tourney-card" : "noop",
                 ""
         );
         if (tourneyActive) setGlint(tourneyCard);
-        inv.setItem(34, tourneyCard);
+        inv.setItem(38, tourneyCard);
 
-        // Bottom bar
-        inv.setItem(38, button(Material.BOOK, "<aqua><bold>📖 Commands Help</bold></aqua>",
+        if (myQueue != null) {
+            inv.setItem(40, button(
+                    Material.RED_WOOL,
+                    "<red><bold>✖ Leave 1v1 Queue</bold></red>",
+                    List.of("<gray>Queued for:</gray> <gold>" + FormatUtil.escape(myQueue) + "</gold>", "", "<red>▶ Click to leave queue</red>"),
+                    "queue-leave",
+                    ""
+            ));
+        } else if (activePit != null) {
+            inv.setItem(40, button(
+                    Material.RED_BED,
+                    "<red><bold>✖ Leave FFA Pit</bold></red>",
+                    List.of("<gray>Current Streak:</gray> <gold>" + ffa.streakOf(player.getUniqueId()) + "</gold>", "", "<red>▶ Click to return to Lobby</red>"),
+                    "leave-ffa",
+                    ""
+            ));
+        } else {
+            int qTotal = duels != null ? duels.totalQueuedCount() : 0;
+            int qFight = duels != null ? duels.activeDuelPlayerCount() : 0;
+            int ffaTotal = ffa != null ? ffa.playerCount() : 0;
+            inv.setItem(40, button(
+                    Material.COMPASS,
+                    "<gray><bold>⚔ Live Activity</bold></gray>",
+                    List.of(
+                            "<gray>1v1 Queued:</gray> <yellow>" + qTotal + "</yellow> <dark_gray>│</dark_gray> <gray>Fighting:</gray> <green>" + qFight + "</green>",
+                            "<gray>Warmup FFA:</gray> <aqua>" + ffaTotal + "</aqua>"
+                    ),
+                    "noop",
+                    ""
+            ));
+        }
+
+        inv.setItem(42, button(Material.BOOK, "<aqua><bold>📖 Commands Help</bold></aqua>",
                 List.of("<gray>Print clickable player commands in chat.</gray>"), "player-help", ""));
-        inv.setItem(40, button(Material.DARK_OAK_DOOR, "<red><bold>✖ Close</bold></red>", List.of(), "close", ""));
+
+        // Row 5 (Bottom Bar: Slot 49 Close, Slot 51 Admin Control Hub)
+        inv.setItem(49, button(Material.DARK_OAK_DOOR, "<red><bold>✖ Close</bold></red>", List.of(), "close", ""));
         if (player.hasPermission("clasherevents.admin")) {
             ItemStack adminShortcut = button(Material.BLAZE_ROD, "<gold><bold>⚡ Admin Control Hub</bold></gold>",
                     List.of("<gray>Open the modular Admin Control Center.</gray>"), "open-admin", "");
             setGlint(adminShortcut);
-            inv.setItem(42, adminShortcut);
+            inv.setItem(51, adminShortcut);
         }
         player.openInventory(inv);
     }
@@ -454,44 +526,15 @@ public final class EventGui implements Listener {
     }
 
     // -------------------------------------------------------------------------
-    // 3. Match History GUI (45 slots — /event history)
+    // 3. Backward-Compatible Delegated Entry Points (Consolidated into Player Hub & Leaderboard)
     // -------------------------------------------------------------------------
 
     public void openMatchHistoryGui(Player viewer) {
-        EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.MATCH_HISTORY);
-        Inventory inv = Bukkit.createInventory(holder, 45,
-                FormatUtil.mm("<dark_gray><bold>Clasher Events</bold></dark_gray> <gray>│</gray> <yellow><bold>📜 Match History</bold></yellow>"));
-        holder.setInventory(inv);
-        fillDarkBorder(inv, 45);
-
-        List<DataStore.MatchSummary> recent = events.data().recentMatches(14);
-        int slot = 10;
-        for (DataStore.MatchSummary m : recent) {
-            slot = nextInteriorSlot(slot, 35);
-            if (slot < 0) break;
-            Material icon = EventMode.fromInput(m.mode()).map(EventMode::icon).orElse(Material.PAPER);
-            inv.setItem(slot++, button(
-                    icon,
-                    "<gold><bold>Match #" + m.id() + "</bold></gold> <gray>│</gray> <yellow>" + FormatUtil.escape(m.mode()) + "</yellow>",
-                    List.of(
-                            "<gray>Winner:</gray> <green><bold>" + FormatUtil.escape(m.winner()) + "</bold></green>",
-                            "<gray>MVP:</gray> <aqua>" + FormatUtil.escape(m.mvp()) + "</aqua> <gray>(" + m.mvpKills() + " kills)</gray>",
-                            "<gray>Duration:</gray> <white>" + FormatUtil.formatDuration(m.durationSeconds()) + "</white>"
-                    ),
-                    "noop",
-                    ""
-            ));
-        }
-        if (recent.isEmpty()) {
-            inv.setItem(22, button(Material.BARRIER, "<gray>No Completed Matches Yet</gray>",
-                    List.of("<dark_gray>Play an official event to record match history!</dark_gray>"), "noop", ""));
-        }
-        inv.setItem(40, button(Material.ARROW, "<yellow><bold>← Back to Player Hub</bold></yellow>", List.of(), "open-player-hub", ""));
-        viewer.openInventory(inv);
+        openLeaderboardGui(viewer, "history");
     }
 
     // -------------------------------------------------------------------------
-    // 4. Casual 1v1 Kit Picker, Auto-Queue GUI, Warmup FFA Selector, Kit Editor
+    // 4. Casual 1v1 Kit Picker & Consolidated Delegators
     // -------------------------------------------------------------------------
 
     public void openCasualDuelKitPicker(Player challenger, Player target) {
@@ -524,122 +567,15 @@ public final class EventGui implements Listener {
     }
 
     public void openDuelQueueGui(Player player) {
-        EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.DUEL_QUEUE);
-        Inventory inv = Bukkit.createInventory(holder, 36,
-                FormatUtil.mm("<dark_gray><bold>🎯 1v1 Duel Queue</bold></dark_gray> <gray>│</gray> <aqua>Pick Kit</aqua>"));
-        holder.setInventory(inv);
-        fillDarkBorder(inv, 36);
-
-        String myQueue = events.casualDuels() != null ? events.casualDuels().queuedKitOf(player.getUniqueId()) : null;
-        int freeSlots = events.casualDuels() != null ? events.casualDuels().freeDuelArenaCount() : 0;
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 22};
-        List<EventMode> kitModes = EventMode.kitModes();
-        for (int i = 0; i < kitModes.size() && i < slots.length; i++) {
-            EventMode km = kitModes.get(i);
-            int qCount = events.casualDuels() != null ? events.casualDuels().queueCount(km.id()) : 0;
-            boolean inThis = km.id().equalsIgnoreCase(myQueue);
-            ItemStack item = button(
-                    km.icon(),
-                    (inThis ? "<green><bold>✔ " : "<yellow><bold>") + km.displayName() + (inThis ? " (QUEUED)</bold></green>" : "</bold></yellow>"),
-                    List.of(
-                            "<gray>In Queue:</gray> <aqua><bold>" + qCount + "</bold></aqua>",
-                            "<gray>Matchmaking:</gray> " + (freeSlots > 0 ? "<green>Instant Match</green>" : "<yellow>Queue Open</yellow>"),
-                            "",
-                            inThis ? "<red>▶ Click to leave queue</red>" : "<green>▶ Click to join 1v1 Queue!</green>"
-                    ),
-                    inThis ? "queue-leave" : "queue-join",
-                    km.id()
-            );
-            if (inThis) setGlint(item);
-            inv.setItem(slots[i], item);
-        }
-
-        if (myQueue != null) {
-            inv.setItem(28, button(Material.RED_WOOL, "<red><bold>Leave 1v1 Queue</bold></red>",
-                    List.of("<gray>Queued for <gold>" + FormatUtil.escape(myQueue) + "</gold></gray>"), "queue-leave", ""));
-        } else {
-            inv.setItem(28, button(Material.CAKE, "<light_purple><bold>👥 Party Duels</bold></light_purple>",
-                    List.of("<gray>Manage your Party for 2v2/3v3/4v4 fights!</gray>"), "open-party-gui", ""));
-        }
-        inv.setItem(30, button(Material.RESPAWN_ANCHOR, "<red><bold>🔥 Warmup FFA Pits</bold></red>",
-                List.of("<gray>Sword FFA & Deep Crystal Terrain!</gray>",
-                        "<yellow>" + (events.warmupFfa() != null ? events.warmupFfa().playerCount() : 0) + " fighting now</yellow>"), "open-ffa-picker", ""));
-        inv.setItem(31, button(Material.ARROW, "<yellow><bold>← Player Hub</bold></yellow>", List.of(), "open-player-hub", ""));
-        inv.setItem(33, button(Material.ANVIL, "<green><bold>🛠 Edit Kit Layout</bold></green>",
-                List.of("<gray>Customize your hotbar & offhand!</gray>"), "open-kiteditor-picker", ""));
-        player.openInventory(inv);
+        openPlayerHub(player);
     }
 
     public void openFfaSelectorGui(Player player) {
-        EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.FFA_SELECTOR);
-        Inventory inv = Bukkit.createInventory(holder, 27,
-                FormatUtil.mm("<dark_gray><bold>🔥 Warmup FFA</bold></dark_gray> <gray>│</gray> <gold>Select Pit</gold>"));
-        holder.setInventory(inv);
-        fillDarkBorder(inv, 27);
-
-        WarmupFfaManager ffa = events.warmupFfa();
-        int swordCount = ffa != null ? ffa.playerCount(WarmupFfaManager.PitType.SWORD) : 0;
-        int crystalCount = ffa != null ? ffa.playerCount(WarmupFfaManager.PitType.CRYSTAL) : 0;
-        String resetIn = ffa != null ? FormatUtil.formatDuration(ffa.crystalResetRemainingSec()) : "05:00";
-
-        inv.setItem(11, button(Material.DIAMOND_SWORD, "<yellow><bold>⚔ Sword FFA Pit</bold></yellow>", List.of(
-                "<gray>Pure melee Sword warmup in the Grand Colosseum!</gray>",
-                "<gray>Fighting Now:</gray> <green>" + swordCount + "</green>",
-                "<gray>Kill Reward:</gray> <aqua>Full Heal + Instant Kit Refill</aqua>",
-                "<gray>Live HUD:</gray> <gold>Streak, Border & Ping Sidebar</gold>",
-                "",
-                "<green>▶ Click to drop in!</green>"
-        ), "join-ffa-sword", ""));
-
-        ItemStack crystalItem = button(Material.RESPAWN_ANCHOR, "<light_purple><bold>💎 Deep Crystal Terrain FFA</bold></light_purple>", List.of(
-                "<gray>15-block DEEP diggable earth down to Bedrock!</gray>",
-                "<gray>Crystal, Anchor & Terrain PvP with auto-reset!</gray>",
-                "<gray>Fighting Now:</gray> <green>" + crystalCount + "</green>",
-                "<gray>Terrain Auto-Reset:</gray> <aqua>" + resetIn + "</aqua>",
-                "",
-                "<green>▶ Click to drop into the Crystal Pit!</green>"
-        ), "join-ffa-crystal", "");
-        setGlint(crystalItem);
-        inv.setItem(15, crystalItem);
-
-        if (ffa != null && ffa.isInFfa(player.getUniqueId())) {
-            inv.setItem(21, button(Material.RED_BED, "<red><bold>Leave FFA Pit</bold></red>",
-                    List.of("<gray>Current Streak: <gold>" + ffa.streakOf(player.getUniqueId()) + "</gold></gray>",
-                            "<gray>Return cleanly to Lobby</gray>"), "leave-ffa", ""));
-        }
-        inv.setItem(22, button(Material.ARROW, "<yellow><bold>← Player Hub</bold></yellow>", List.of(), "open-player-hub", ""));
-        player.openInventory(inv);
+        openPlayerHub(player);
     }
 
     public void openKitEditorSelectorGui(Player player) {
-        EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.KIT_EDITOR_SELECTOR);
-        Inventory inv = Bukkit.createInventory(holder, 36,
-                FormatUtil.mm("<dark_gray><bold>🛠 Kit Editor</bold></dark_gray> <gray>│</gray> <gold>Select Kit</gold>"));
-        holder.setInventory(inv);
-        fillDarkBorder(inv, 36);
-
-        int[] slots = {10, 11, 12, 13, 14, 15, 16, 22};
-        List<EventMode> kitModes = EventMode.kitModes();
-        for (int i = 0; i < kitModes.size() && i < slots.length; i++) {
-            EventMode km = kitModes.get(i);
-            boolean hasCustom = !events.data().kitLayout(player.getUniqueId(), km.id()).isEmpty();
-            ItemStack item = button(
-                    km.icon(),
-                    "<yellow><bold>" + km.displayName() + "</bold></yellow>" + (hasCustom ? " <green>[Custom]</green>" : ""),
-                    List.of(
-                            "<gray>Customize your hotbar, main inventory</gray>",
-                            "<gray>& offhand layout for this kit!</gray>",
-                            "",
-                            "<green>▶ Click to open Editor</green>"
-                    ),
-                    "open-kit-editor",
-                    km.id()
-            );
-            if (hasCustom) setGlint(item);
-            inv.setItem(slots[i], item);
-        }
-        inv.setItem(31, button(Material.ARROW, "<yellow><bold>← Player Hub</bold></yellow>", List.of(), "open-player-hub", ""));
-        player.openInventory(inv);
+        openPlayerHub(player);
     }
 
     // -------------------------------------------------------------------------
@@ -1089,17 +1025,18 @@ public final class EventGui implements Listener {
     }
 
     // -------------------------------------------------------------------------
-    // 9. Multi-Tab Leaderboard GUI (45 slots — with Personal Stats Card!)
+    // 9. Multi-Tab Leaderboard & Match History GUI (45 slots — /event top & /event history)
     // -------------------------------------------------------------------------
 
     public void openLeaderboardGui(Player viewer, String tabRaw) {
         String tab = tabRaw == null ? "elo" : tabRaw.toLowerCase(Locale.ROOT);
-        if (!List.of("elo", "wins", "kills", "points").contains(tab)) tab = "elo";
+        if (!leaderboardTabIds().contains(tab)) tab = "elo";
 
         String titleLabel = switch (tab) {
             case "wins" -> "Top Wins";
             case "kills" -> "Top Kills";
             case "points" -> "Audience Points";
+            case "history" -> "Recent Matches";
             default -> "Top Elo";
         };
         EventMenuHolder holder = new EventMenuHolder(EventMenuHolder.ViewType.LEADERBOARD);
@@ -1118,41 +1055,67 @@ public final class EventGui implements Listener {
                         "<gray>Audience Points:</gray> <light_purple>" + events.data().audiencePoints(viewer.getUniqueId()) + "</light_purple>"
                 ), "noop", ""));
 
-        List<DataStore.LeaderboardEntry> entries = switch (tab) {
-            case "wins" -> events.data().topWins(14);
-            case "kills" -> events.data().topKills(14);
-            case "points" -> events.data().topAudiencePoints(14);
-            default -> events.data().topElo(14);
-        };
-
-        int slot = 10;
-        for (int i = 0; i < entries.size(); i++) {
-            slot = nextInteriorSlot(slot, 35);
-            if (slot < 0) break;
-            DataStore.LeaderboardEntry e = entries.get(i);
-            Material mat = i == 0 ? Material.GOLD_BLOCK : i == 1 ? Material.IRON_BLOCK : i == 2 ? Material.COPPER_BLOCK : Material.PAPER;
-            String valueLine = switch (tab) {
-                case "wins" -> "<yellow><bold>" + e.value() + " Wins</bold></yellow> <gray>(Elo " + e.secondary() + ")</gray>";
-                case "kills" -> "<red><bold>" + e.value() + " Kills</bold></red> <gray>(" + e.secondary() + " Deaths)</gray>";
-                case "points" -> "<aqua><bold>" + e.value() + " Audience Points</bold></aqua>";
-                default -> "<gold><bold>" + e.value() + " Elo</bold></gold> <gray>(" + e.secondary() + " Wins)</gray>";
+        if ("history".equals(tab)) {
+            List<DataStore.MatchSummary> recent = events.data().recentMatches(14);
+            int slot = 10;
+            for (DataStore.MatchSummary m : recent) {
+                slot = nextInteriorSlot(slot, 35);
+                if (slot < 0) break;
+                Material icon = EventMode.fromInput(m.mode()).map(EventMode::icon).orElse(Material.PAPER);
+                inv.setItem(slot++, button(
+                        icon,
+                        "<gold><bold>Match #" + m.id() + "</bold></gold> <gray>│</gray> <yellow>" + FormatUtil.escape(m.mode()) + "</yellow>",
+                        List.of(
+                                "<gray>Winner:</gray> <green><bold>" + FormatUtil.escape(m.winner()) + "</bold></green>",
+                                "<gray>MVP:</gray> <aqua>" + FormatUtil.escape(m.mvp()) + "</aqua> <gray>(" + m.mvpKills() + " kills)</gray>",
+                                "<gray>Duration:</gray> <white>" + FormatUtil.formatDuration(m.durationSeconds()) + "</white>"
+                        ),
+                        "noop",
+                        ""
+                ));
+            }
+            if (recent.isEmpty()) {
+                inv.setItem(22, button(Material.BARRIER, "<gray>No Completed Matches Yet</gray>",
+                        List.of("<dark_gray>Play an official event to record match history!</dark_gray>"), "noop", ""));
+            }
+        } else {
+            List<DataStore.LeaderboardEntry> entries = switch (tab) {
+                case "wins" -> events.data().topWins(14);
+                case "kills" -> events.data().topKills(14);
+                case "points" -> events.data().topAudiencePoints(14);
+                default -> events.data().topElo(14);
             };
-            ItemStack item = button(mat,
-                    "<gold><bold>#" + (i + 1) + "</bold></gold> <white>" + FormatUtil.escape(e.name()) + "</white>",
-                    List.of(valueLine), "noop", "");
-            if (i < 3) setGlint(item);
-            inv.setItem(slot++, item);
+
+            int slot = 10;
+            for (int i = 0; i < entries.size(); i++) {
+                slot = nextInteriorSlot(slot, 35);
+                if (slot < 0) break;
+                DataStore.LeaderboardEntry e = entries.get(i);
+                Material mat = i == 0 ? Material.GOLD_BLOCK : i == 1 ? Material.IRON_BLOCK : i == 2 ? Material.COPPER_BLOCK : Material.PAPER;
+                String valueLine = switch (tab) {
+                    case "wins" -> "<yellow><bold>" + e.value() + " Wins</bold></yellow> <gray>(Elo " + e.secondary() + ")</gray>";
+                    case "kills" -> "<red><bold>" + e.value() + " Kills</bold></red> <gray>(" + e.secondary() + " Deaths)</gray>";
+                    case "points" -> "<aqua><bold>" + e.value() + " Audience Points</bold></aqua>";
+                    default -> "<gold><bold>" + e.value() + " Elo</bold></gold> <gray>(" + e.secondary() + " Wins)</gray>";
+                };
+                ItemStack item = button(mat,
+                        "<gold><bold>#" + (i + 1) + "</bold></gold> <white>" + FormatUtil.escape(e.name()) + "</white>",
+                        List.of(valueLine), "noop", "");
+                if (i < 3) setGlint(item);
+                inv.setItem(slot++, item);
+            }
+
+            if (entries.isEmpty()) {
+                inv.setItem(22, button(Material.BARRIER, "<gray>No leaderboard data yet</gray>", List.of("<dark_gray>Play an event to rank up!</dark_gray>"), "noop", ""));
+            }
         }
 
-        if (entries.isEmpty()) {
-            inv.setItem(22, button(Material.BARRIER, "<gray>No leaderboard data yet</gray>", List.of("<dark_gray>Play an event to rank up!</dark_gray>"), "noop", ""));
-        }
-
-        inv.setItem(38, button(Material.NETHER_STAR, (tab.equals("elo") ? "<green><bold>● " : "<yellow>") + "Top Elo" + (tab.equals("elo") ? "</bold></green>" : "</yellow>"), List.of("<gray>Sort by Elo rating</gray>"), "lb-tab", "elo"));
-        inv.setItem(39, button(Material.GOLDEN_HELMET, (tab.equals("wins") ? "<green><bold>● " : "<yellow>") + "Top Wins" + (tab.equals("wins") ? "</bold></green>" : "</yellow>"), List.of("<gray>Sort by Event Wins</gray>"), "lb-tab", "wins"));
+        inv.setItem(37, button(Material.NETHER_STAR, (tab.equals("elo") ? "<green><bold>● " : "<yellow>") + "Top Elo" + (tab.equals("elo") ? "</bold></green>" : "</yellow>"), List.of("<gray>Sort by Elo rating</gray>"), "lb-tab", "elo"));
+        inv.setItem(38, button(Material.GOLDEN_HELMET, (tab.equals("wins") ? "<green><bold>● " : "<yellow>") + "Top Wins" + (tab.equals("wins") ? "</bold></green>" : "</yellow>"), List.of("<gray>Sort by Event Wins</gray>"), "lb-tab", "wins"));
+        inv.setItem(39, button(Material.DIAMOND_SWORD, (tab.equals("kills") ? "<green><bold>● " : "<yellow>") + "Top Kills" + (tab.equals("kills") ? "</bold></green>" : "</yellow>"), List.of("<gray>Sort by PvP Kills</gray>"), "lb-tab", "kills"));
         inv.setItem(40, button(Material.ARROW, "<yellow><bold>← Player Hub</bold></yellow>", List.of(), "open-player-hub", ""));
-        inv.setItem(41, button(Material.DIAMOND_SWORD, (tab.equals("kills") ? "<green><bold>● " : "<yellow>") + "Top Kills" + (tab.equals("kills") ? "</bold></green>" : "</yellow>"), List.of("<gray>Sort by PvP Kills</gray>"), "lb-tab", "kills"));
-        inv.setItem(42, button(Material.GOLD_INGOT, (tab.equals("points") ? "<green><bold>● " : "<yellow>") + "Audience Points" + (tab.equals("points") ? "</bold></green>" : "</yellow>"), List.of("<gray>Sort by Prediction Points</gray>"), "lb-tab", "points"));
+        inv.setItem(41, button(Material.GOLD_INGOT, (tab.equals("points") ? "<green><bold>● " : "<yellow>") + "Audience Points" + (tab.equals("points") ? "</bold></green>" : "</yellow>"), List.of("<gray>Sort by Prediction Points</gray>"), "lb-tab", "points"));
+        inv.setItem(42, button(Material.WRITABLE_BOOK, (tab.equals("history") ? "<green><bold>● " : "<yellow>") + "Recent Matches" + (tab.equals("history") ? "</bold></green>" : "</yellow>"), List.of("<gray>Browse recent official match results</gray>"), "lb-tab", "history"));
         viewer.openInventory(inv);
     }
 
@@ -1182,8 +1145,9 @@ public final class EventGui implements Listener {
         inv.setItem(8, button(Material.BARRIER, "<red>✖ Close</red>", List.of(), "close", ""));
 
         for (var entry : kits.buildItems(kit).entrySet()) {
-            int slot = Math.min(44, 9 + Math.max(0, Math.min(35, entry.getKey())));
-            inv.setItem(slot, entry.getValue());
+            int invSlot = entry.getKey();
+            if (invSlot < 0 || invSlot >= 36) continue;
+            inv.setItem(9 + invSlot, entry.getValue());
         }
         for (int s = 45; s < 54; s++) inv.setItem(s, divider);
         viewer.openInventory(inv);
@@ -1235,7 +1199,8 @@ public final class EventGui implements Listener {
         Map<Integer, ItemStack> arranged = KitManager.applyCustomLayout(tagged, saved);
         for (Map.Entry<Integer, ItemStack> e : arranged.entrySet()) {
             int invSlot = e.getKey();
-            int guiSlot = (invSlot == KitManager.OFFHAND_SLOT) ? 4 : (9 + invSlot);
+            int guiSlot = (invSlot == KitManager.OFFHAND_SLOT) ? 4
+                    : (invSlot >= 0 && invSlot < 36 ? 9 + invSlot : -1);
             if (guiSlot == 4 || (guiSlot >= 9 && guiSlot <= 44)) {
                 inv.setItem(guiSlot, e.getValue());
             }
@@ -1331,6 +1296,7 @@ public final class EventGui implements Listener {
         int slot = 10;
         for (Player target : targets.subList(page * perPage, Math.min((page + 1) * perPage, targets.size()))) {
             slot = nextInteriorSlot(slot, 35);
+            if (slot < 0) break;
             TournamentSquadManager.TournamentTeam sq = events.eventMode() == EventMode.TOURNAMENT ? events.squads().teamOf(target.getUniqueId()) : null;
             ItemStack head = new ItemStack(Material.PLAYER_HEAD);
             if (head.getItemMeta() instanceof SkullMeta meta) {
@@ -1389,7 +1355,25 @@ public final class EventGui implements Listener {
         }
 
         switch (action) {
-            case "open-player-hub" -> openPlayerHub(player);
+            case "open-player-hub", "open-duel-queue", "open-ffa-picker", "open-kiteditor-picker" -> openPlayerHub(player);
+            case "player-event-card" -> {
+                switch (value) {
+                    case "join" -> {
+                        player.closeInventory();
+                        events.joinEvent(player);
+                    }
+                    case "leave" -> {
+                        player.closeInventory();
+                        events.leaveEvent(player);
+                    }
+                    case "spectate" -> {
+                        player.closeInventory();
+                        events.spectateEvent(player);
+                    }
+                    case "vote" -> openSmartVoteGui(player);
+                    default -> {}
+                }
+            }
             case "player-join-event" -> {
                 player.closeInventory();
                 events.joinEvent(player);
@@ -1403,13 +1387,29 @@ public final class EventGui implements Listener {
                 events.spectateEvent(player);
             }
             case "open-smart-vote" -> openSmartVoteGui(player);
-            case "open-duel-queue" -> openDuelQueueGui(player);
-            case "open-ffa-picker" -> openFfaSelectorGui(player);
-            case "open-party-gui" -> openPartyGui(player);
+            case "open-party", "open-party-gui" -> openPartyGui(player);
             case "open-party-split-kit" -> openPartySplitKitPicker(player);
-            case "open-match-history" -> openMatchHistoryGui(player);
+            case "open-leaderboard" -> openLeaderboardGui(player, "elo");
+            case "open-match-history" -> openLeaderboardGui(player, "history");
             case "open-spectate" -> openSpectateGui(player);
+            case "hub-kit-card" -> {
+                if (event.getClick().isRightClick()) {
+                    openKitLayoutEditor(player, value);
+                } else if (events.casualDuels() != null) {
+                    String currentQueue = events.casualDuels().queuedKitOf(player.getUniqueId());
+                    if (value != null && !value.isEmpty() && value.equalsIgnoreCase(currentQueue)) {
+                        events.casualDuels().leaveQueue(player);
+                        openPlayerHub(player);
+                    } else {
+                        player.closeInventory();
+                        events.casualDuels().joinQueue(player, value);
+                    }
+                }
+            }
             case "player-tourney-card" -> {
+                if (events.eventMode() != EventMode.TOURNAMENT || (!events.isEventOpen() && !events.isEventRunning())) {
+                    return;
+                }
                 if (event.getClick().isRightClick() && events.squads().isTeamMode() && events.isParticipant(player.getUniqueId())) {
                     openSquadManagerGui(player);
                 } else {
@@ -1464,7 +1464,7 @@ public final class EventGui implements Listener {
             }
             case "queue-leave" -> {
                 if (events.casualDuels() != null) events.casualDuels().leaveQueue(player);
-                openDuelQueueGui(player);
+                openPlayerHub(player);
             }
             case "join-ffa", "join-ffa-sword" -> {
                 player.closeInventory();
@@ -1478,7 +1478,6 @@ public final class EventGui implements Listener {
                 player.closeInventory();
                 if (events.warmupFfa() != null) events.warmupFfa().leaveFfa(player, true);
             }
-            case "open-kiteditor-picker" -> openKitEditorSelectorGui(player);
             case "open-kit-editor" -> openKitLayoutEditor(player, value);
             case "close" -> player.closeInventory();
             case "kit-vote" -> {
@@ -1505,6 +1504,9 @@ public final class EventGui implements Listener {
             case "lb-tab" -> openLeaderboardGui(player, value);
             case "spec-page" -> {
                 if (events.isSpectator(player.getUniqueId()) || player.hasPermission("clasherevents.admin")) {
+                    if (!events.isWatchable()) {
+                        player.closeInventory();
+                    }
                     try {
                         openSpectateGui(player, Integer.parseInt(value));
                     } catch (NumberFormatException ignored) {}
@@ -1518,13 +1520,18 @@ public final class EventGui implements Listener {
                     return;
                 }
                 if (events.isSpectator(player.getUniqueId()) || player.getGameMode() == GameMode.SPECTATOR || player.hasPermission("clasherevents.admin")) {
-                    if (!player.teleport(target.getLocation().add(0.0, 3.0, 0.0))) return;
+                    events.spectateTarget(player, target);
                     player.sendMessage(FormatUtil.mm(PREFIX + "<aqua>Spectating <yellow>" + FormatUtil.escape(target.getName()) + "</yellow>!</aqua>"));
                     player.closeInventory();
                 }
             }
             default -> {}
         }
+    }
+
+    @EventHandler
+    public void onQuit(PlayerQuitEvent event) {
+        editorSessions.remove(event.getPlayer().getUniqueId());
     }
 
     @EventHandler
@@ -1548,7 +1555,7 @@ public final class EventGui implements Listener {
 
     private void handleKitEditorClick(Player player, Inventory top, int slot) {
         EditorSession session = editorSessions.get(player.getUniqueId());
-        if (session == null) return;
+        if (session == null || session.inventory != top) return;
 
         if (slot == 8) {
             player.closeInventory();
